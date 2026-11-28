@@ -49,6 +49,14 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
+# CORS (tarea B-3): solo estos orígenes pueden llamar a la API desde el
+# navegador. En local, el frontend de Vite; en producción, el de Vercel.
+# No hace falta CORS_ALLOW_CREDENTIALS: el frontend envía el token en el
+# encabezado Authorization, no en cookies.
+CORS_ALLOWED_ORIGINS = config(
+    'CORS_ALLOWED_ORIGINS', default='http://localhost:5173', cast=Csv()
+)
+
 
 # Application definition
 
@@ -59,6 +67,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    # Permite que el frontend (otro origen) llame a la API desde el navegador.
+    'corsheaders',
     'rest_framework',
     # Tokens de acceso para la API (POST /api/auth/token/).
     'rest_framework.authtoken',
@@ -68,6 +78,9 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    # Antes de CommonMiddleware, para agregar los encabezados CORS también a
+    # las respuestas que CommonMiddleware genera (por ejemplo, redirecciones).
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
