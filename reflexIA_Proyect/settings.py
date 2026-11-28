@@ -77,6 +77,9 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Justo después de SecurityMiddleware: sirve los archivos estáticos (CSS
+    # del admin y de la API navegable) cuando DEBUG=False, como en Render.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     # Antes de CommonMiddleware, para agregar los encabezados CORS también a
     # las respuestas que CommonMiddleware genera (por ejemplo, redirecciones).
@@ -155,6 +158,21 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# Carpeta donde `collectstatic` reúne los archivos estáticos para producción
+# (Render la genera al desplegar; está en .gitignore).
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    # WhiteNoise comprime los archivos (gzip y Brotli). Sin "Manifest" a
+    # propósito: así las pruebas y runserver no exigen correr collectstatic.
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+    },
+}
 
 
 # Django REST Framework: autenticación y permisos
