@@ -154,7 +154,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 |---|---|---|---|---|---|---|
 | D-1 | Base de datos de producción: prueba de viabilidad de TiDB y elección final (1.1). | Estudiante 1 | — | ⏳ | | |
 | D-2 | Acordar los cambios del backend para integrar (1.2). | Todos | — | ⏳ | | |
-| D-3 | Generar la `SECRET_KEY` de producción (1.3). | Estudiante 1 | — | ⏳ | | |
+| D-3 | Generar la `SECRET_KEY` de producción (1.3). | Estudiante 1 | — | ⏳ | | Desde B-1 la clave se lee de `DJANGO_SECRET_KEY`. La de producción se genera al configurar Render (B-6). |
 | D-4 | Herramienta de pruebas del frontend (1.4). | Todos | — | ✅ | | Jest y React Testing Library, como exige la pauta (27-11-2026). |
 | D-5 | Acordar el alcance: qué queda fuera de la API (1.5). | Todos | — | ⏳ | | Propuesta actualizada el 27-11: sin Firebase. |
 | D-6 | Crear cuentas (TiDB, Render, Vercel), dar accesos y confirmar el reparto (1.6). | Todos | — | ⏳ | | Servicios de despliegue decididos: Vercel (frontend) y Render (backend). |
@@ -163,7 +163,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| B-1 | Configuración por variables de entorno y `.env.example`. | Estudiante 1 | D-3 | ⏳ | | |
+| B-1 | Configuración por variables de entorno y `.env.example`. | Estudiante 1 | D-3 | 🔄 | `config-produccion` | |
 | B-2 | MySQL local y configuración para TiDB. | Estudiante 1 | D-1 | ⏳ | | |
 | B-3 | CORS, WhiteNoise, gunicorn y `/api/salud/`. | Estudiante 1 | B-1 | ⏳ | | |
 | B-4 | Cuentas y sesiones: cuenta junto con la whitelist, cierre de sesión, vencimiento, límite de contraseñas e `id` en `/auth/yo/`. | Estudiante 1 | B-1 | ⏳ | | |

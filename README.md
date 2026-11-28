@@ -75,19 +75,32 @@ cd reflexIA_BackEnd
 pip install -r requirements.txt
 ```
 
-### 4. Aplicar las migraciones
+### 4. Configurar las variables de entorno
+La configuración (clave secreta, modo depuración, dominios) se lee de un archivo `.env`, que no se sube a GitHub. Copiar la plantilla:
+
+* **En Windows (PowerShell):** `Copy-Item .env.example .env`
+* **En Linux / macOS:** `cp .env.example .env`
+
+Luego, en el `.env`, reemplazar `DJANGO_SECRET_KEY` por una clave propia, generada con:
+```bash
+python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"
+```
+
+> Sin el `.env`, Django no arranca y muestra `DJANGO_SECRET_KEY not found`. La plantilla deja `DJANGO_DEBUG=True` para trabajar en local; en producción va en `False`.
+
+### 5. Aplicar las migraciones
 ```bash
 python manage.py migrate
 ```
 
 > Mientras no se integre la tarea B-2, `migrate` crea una base SQLite (`db.sqlite3`). Después, hay que crear antes la base MySQL y configurar el `.env` ([B-2](./docs/integracion-y-despliegue.md#b-2-mysql-local-y-tidb-producción)).
 
-### 5. Crear un superusuario para el panel de administración
+### 6. Crear un superusuario para el panel de administración
 ```bash
 python manage.py createsuperuser
 ```
 
-### 6. Ejecutar el servidor de desarrollo
+### 7. Ejecutar el servidor de desarrollo
 ```bash
 python manage.py runserver
 ```
@@ -97,25 +110,25 @@ python manage.py runserver
 | `http://127.0.0.1:8000/admin/` | Panel de administración de Django |
 | `http://127.0.0.1:8000/api/` | Raíz de la API (interfaz navegable de DRF) |
 
-### 7. (Opcional) Cargar los casos de ejemplo de la biblioteca
+### 8. (Opcional) Cargar los casos de ejemplo de la biblioteca
 ```bash
 python manage.py loaddata innovaciones
 ```
 Carga los 5 casos ilustrativos del frontend con sus pasos. Usa los ids 1 a 5 de innovaciones y 1 a 20 de pasos: si ya existen, los sobrescribe.
 
-### 8. Ejecutar las pruebas
+### 9. Ejecutar las pruebas
 ```bash
 python manage.py test
 ```
 
-### 9. Crear cuentas para probar cada rol
+### 10. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
 
 1. En `/admin/` → **Usuarios autorizados**: autorizar el correo con su rol (por ejemplo, `profesor@ucen.cl` como Profesor guía).
 2. En `/admin/` → **Usuarios** (de Django): crear una cuenta cuyo **nombre de usuario** sea ese mismo correo, con una contraseña.
 3. En la API navegable, usar **Log in** (arriba a la derecha) con esa cuenta.
 
-El superusuario del paso 5 puede hacer todo, sin rol de ReflexIA. Detalle en [docs/autenticacion-y-permisos.md](./docs/autenticacion-y-permisos.md).
+El superusuario del paso 6 puede hacer todo, sin rol de ReflexIA. Detalle en [docs/autenticacion-y-permisos.md](./docs/autenticacion-y-permisos.md).
 
 ---
 
