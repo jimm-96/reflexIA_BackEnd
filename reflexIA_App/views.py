@@ -1,5 +1,6 @@
 from rest_framework import filters, viewsets
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -146,6 +147,22 @@ class RutaNoEncontradaView(APIView):
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         raise NotFound(f'La ruta {request.path} no existe en la API.')
+
+
+class SaludView(APIView):
+    """
+    GET /api/salud/: responde 200 si la API está en línea.
+
+    Es la única ruta pública de la API. Render la consulta para saber si el
+    servicio está vivo, y Locust la usa en las pruebas de carga. No revisa
+    credenciales: un token inválido o vencido no la hace fallar.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({'estado': 'ok'})
 
 
 # ─────────────────────────────────────────────

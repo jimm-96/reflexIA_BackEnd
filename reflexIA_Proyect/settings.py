@@ -12,20 +12,50 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 from pathlib import Path
 
+from decouple import Csv, config
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+# Configuración por variables de entorno (tarea B-1)
+# https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+#
+# Los valores se leen del archivo .env (no se sube a GitHub) o de las
+# variables de entorno del servidor. La plantilla es .env.example.
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-avjjn(&ajx+w5=q8xb!^++^wh-^iztovx*5dr8sb0_31739$ib'
+# Obligatoria y sin valor por defecto: la clave que estaba escrita aquí quedó
+# en el historial público del repositorio y no debe volver a usarse.
+SECRET_KEY = config('DJANGO_SECRET_KEY')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Apagado si no se indica, para que producción nunca quede en modo depuración
+# por olvido. En local se enciende con DJANGO_DEBUG=True en el .env.
+DEBUG = config('DJANGO_DEBUG', default=False, cast=bool)
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = config(
+    'DJANGO_ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv()
+)
+
+# Para que /admin/ funcione por HTTPS en Render (formularios con CSRF).
+CSRF_TRUSTED_ORIGINS = config(
+    'DJANGO_CSRF_TRUSTED_ORIGINS', default='', cast=Csv()
+)
+
+# Render atiende HTTPS y reenvía a Django por HTTP: este encabezado indica
+# el protocolo original.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Fuera del modo depuración, las cookies de sesión y CSRF solo viajan por HTTPS.
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
+# CORS (tarea B-3): solo estos orígenes pueden llamar a la API desde el
+# navegador. En local, el frontend de Vite; en producción, el de Vercel.
+# No hace falta CORS_ALLOW_CREDENTIALS: el frontend envía el token en el
+# encabezado Authorization, no en cookies.
+CORS_ALLOWED_ORIGINS = config(
+    'CORS_ALLOWED_ORIGINS', default='http://localhost:5173', cast=Csv()
+)
 
 
 # Application definition
@@ -37,6 +67,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    # Permite que el frontend (otro origen) llame a la API desde el navegador.
+    'corsheaders',
     'rest_framework',
     # Tokens de acceso para la API (POST /api/auth/token/).
     'rest_framework.authtoken',
@@ -45,7 +77,13 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Justo después de SecurityMiddleware: sirve los archivos estáticos (CSS
+    # del admin y de la API navegable) cuando DEBUG=False, como en Render.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    # Antes de CommonMiddleware, para agregar los encabezados CORS también a
+    # las respuestas que CommonMiddleware genera (por ejemplo, redirecciones).
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -120,6 +158,21 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# Carpeta donde `collectstatic` reúne los archivos estáticos para producción
+# (Render la genera al desplegar; está en .gitignore).
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    # WhiteNoise comprime los archivos (gzip y Brotli). Sin "Manifest" a
+    # propósito: así las pruebas y runserver no exigen correr collectstatic.
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+    },
+}
 
 
 # Django REST Framework: autenticación y permisos
