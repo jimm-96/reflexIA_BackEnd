@@ -165,7 +165,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 |---|---|---|---|---|---|---|
 | B-1 | Configuración por variables de entorno y `.env.example`. | Estudiante 1 | D-3 | 🔄 | `config-produccion` | |
 | B-2 | MySQL local y configuración para TiDB. | Estudiante 1 | D-1 | ⏳ | | |
-| B-3 | CORS, WhiteNoise, gunicorn y `/api/salud/`. | Estudiante 1 | B-1 | ⏳ | | |
+| B-3 | CORS, WhiteNoise, gunicorn y `/api/salud/`. | Estudiante 1 | B-1 | 🔄 | `config-produccion` | Con pruebas en `tests_configuracion.py`. gunicorn no corre en Windows: se prueba en Render (B-6). |
 | B-4 | Cuentas y sesiones: cuenta junto con la whitelist, cierre de sesión, vencimiento, límite de contraseñas e `id` en `/auth/yo/`. | Estudiante 1 | B-1 | ⏳ | | |
 | B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | ⏳ | | |
 | B-Q1 | Endpoint `rendir`: el servidor corrige el cuestionario, con pruebas. | Estudiante 3 | D-2 | ⏳ | | |

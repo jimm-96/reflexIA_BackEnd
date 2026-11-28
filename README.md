@@ -17,8 +17,9 @@ El proyecto completo tiene tres partes:
 * **Python:** 3.13
 * **Django:** 6.1
 * **Django REST Framework:** 3.18
+* **Configuración y producción:** `python-decouple` (lee el `.env`), `django-cors-headers` (permite llamadas desde el frontend), `whitenoise` (archivos estáticos) y `gunicorn` (servidor en Render).
 * **Despliegue:** **Render** (plan gratuito) para este backend; el frontend va en **Vercel**. Pasos en [docs/integracion-y-despliegue.md](./docs/integracion-y-despliegue.md) (B-6 y F-9).
-* **Base de datos:** **MySQL** (8.4 en local y TiDB Cloud Starter, compatible con MySQL, en producción). Mientras no se integren las tareas B-1 y B-2, el código sigue usando SQLite.
+* **Base de datos:** **MySQL** (8.4 en local y TiDB Cloud Starter, compatible con MySQL, en producción). Mientras no se integre la tarea B-2, el código sigue usando SQLite.
 
 ---
 
@@ -40,8 +41,10 @@ reflexIA_BackEnd/
 │   ├── tests.py          # Pruebas automáticas de datos y validaciones
 │   ├── tests_permisos.py # Pruebas automáticas de autenticación y permisos
 │   ├── tests_errores.py  # Pruebas automáticas del formato de errores
+│   ├── tests_configuracion.py # Pruebas de CORS y de la ruta de salud
 │   └── fixtures/         # Datos de ejemplo (casos de la biblioteca de innovaciones)
 ├── docs/                 # Documentación
+├── .env.example          # Plantilla de variables de entorno (copiar como .env)
 ├── manage.py
 └── requirements.txt
 ```
@@ -87,6 +90,8 @@ python -c "from django.core.management.utils import get_random_secret_key as k; 
 ```
 
 > Sin el `.env`, Django no arranca y muestra `DJANGO_SECRET_KEY not found`. La plantilla deja `DJANGO_DEBUG=True` para trabajar en local; en producción va en `False`.
+
+`CORS_ALLOWED_ORIGINS` indica qué frontends pueden llamar a la API desde el navegador, separados por coma y sin `/` al final. La plantilla trae el de Vite en local (`http://localhost:5173`); en producción se agrega la URL de Vercel. Si el frontend corre en otro puerto, hay que cambiarlo aquí o el navegador bloqueará las llamadas.
 
 ### 5. Aplicar las migraciones
 ```bash
@@ -134,7 +139,7 @@ El superusuario del paso 6 puede hacer todo, sin rol de ReflexIA. Detalle en [do
 
 ## Autenticación y permisos
 
-Todas las rutas de `/api/` exigen, en este orden:
+Todas las rutas de `/api/` (salvo `/api/salud/`) exigen, en este orden:
 
 1. **Sesión iniciada:** un token (`Authorization: Token <token>`) o la sesión de Django. Sin ella, la API responde `401`.
 2. **Correo activo en la whitelist** (`/api/usuarios/`). Si no está o fue revocado, responde `403`.
@@ -147,6 +152,7 @@ Un estudiante solo ve y modifica sus propios registros, y no ve qué alternativa
 | POST | `/api/auth/token/` | Recibe `username` y `password` y devuelve `{"token": "..."}`. No requiere sesión. |
 | GET | `/api/auth/yo/` | Devuelve `correo`, `nombre`, `rol` y `es_superusuario` de quien hace la petición. |
 | — | `/api-auth/login/` | Login de sesión para la API navegable. |
+| GET | `/api/salud/` | Devuelve `{"estado": "ok"}` si la API está en línea. **Pública**: no requiere sesión. La usan Render y las pruebas de carga. |
 
 Quién puede hacer qué (**L** leer · **C** crear · **E** editar y eliminar):
 
