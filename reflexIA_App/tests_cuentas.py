@@ -4,10 +4,15 @@ Pruebas de cuentas y sesiones (tarea B-4).
 - La cuenta de Django se crea, se renombra y se borra junto con el correo
   de la whitelist (signals.py).
 - POST /api/auth/salir/ cierra la sesión.
+- El token vence a las TOKEN_HORAS desde que se inició sesión.
 """
 
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
@@ -98,7 +103,9 @@ class CuentaConLaWhitelistTests(TestCase):
         self.assertTrue(User.objects.filter(username='jefe@ucen.cl').exists())
 
 
-class CerrarSesionTests(TestCase):
+class SesionTestCase(TestCase):
+    """Un profesor con contraseña, y métodos para iniciar sesión."""
+
     def setUp(self):
         self.usuario = UsuarioAutorizado.objects.create(correo='sesion@ucen.cl', rol='teacher')
         cuenta = User.objects.get(username='sesion@ucen.cl')
@@ -119,6 +126,8 @@ class CerrarSesionTests(TestCase):
         cliente.credentials(HTTP_AUTHORIZATION=f'Token {token}')
         return cliente
 
+
+class CerrarSesionTests(SesionTestCase):
     def test_salir_borra_el_token(self):
         token = self.iniciar_sesion()
 
@@ -161,3 +170,60 @@ class CerrarSesionTests(TestCase):
         token = self.iniciar_sesion()
 
         self.assertEqual(self.cliente_con(token).get('/api/auth/salir/').status_code, 405)
+
+
+@override_settings(TOKEN_HORAS=2)
+class VencimientoTests(SesionTestCase):
+    def envejecer(self, token, horas, minutos=0):
+        """Hace como si el token se hubiera creado hace `horas`."""
+        Token.objects.filter(key=token).update(
+            created=timezone.now() - timedelta(hours=horas, minutes=minutos),
+        )
+
+    def test_el_login_dice_cuando_vence(self):
+        response = APIClient().post(
+            '/api/auth/token/',
+            {'username': 'sesion@ucen.cl', 'password': 'clave-segura-123'},
+            format='json',
+        )
+
+        vence = parse_datetime(response.json()['vence'])
+        esperado = timezone.now() + timedelta(hours=2)
+        self.assertLess(abs((vence - esperado).total_seconds()), 60)
+
+    def test_antes_del_plazo_el_token_funciona(self):
+        token = self.iniciar_sesion()
+        self.envejecer(token, horas=1, minutos=59)
+
+        self.assertEqual(self.cliente_con(token).get('/api/talleres/').status_code, 200)
+
+    def test_un_token_vencido_responde_401_con_sesion_vencida(self):
+        token = self.iniciar_sesion()
+        self.envejecer(token, horas=2)
+
+        response = self.cliente_con(token).get('/api/talleres/')
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()['error'], 'sesion_vencida')
+        self.assertEqual(response.json()['mensaje'], 'Tu sesión venció. Vuelve a iniciar sesión.')
+        self.assertFalse(Token.objects.filter(key=token).exists())
+
+    def test_el_login_reemplaza_un_token_vencido(self):
+        token = self.iniciar_sesion()
+        self.envejecer(token, horas=3)
+
+        nuevo = self.iniciar_sesion()
+
+        self.assertNotEqual(nuevo, token)
+        self.assertEqual(self.cliente_con(nuevo).get('/api/talleres/').status_code, 200)
+
+    def test_el_login_reutiliza_un_token_vigente(self):
+        # Iniciar sesión en otro equipo no cierra la sesión del primero.
+        self.assertEqual(self.iniciar_sesion(), self.iniciar_sesion())
+
+    @override_settings(TOKEN_HORAS=5)
+    def test_el_plazo_se_configura_con_token_horas(self):
+        token = self.iniciar_sesion()
+        self.envejecer(token, horas=4)
+
+        self.assertEqual(self.cliente_con(token).get('/api/talleres/').status_code, 200)
