@@ -1,11 +1,13 @@
 from django.contrib.auth import logout
 from rest_framework import filters, viewsets
 from rest_framework.authtoken.models import Token
+from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .authentication import esta_vencido, vencimiento
 from .models import (
     Evaluacion,
     Innovacion,
@@ -137,6 +139,29 @@ class UsuarioActualView(APIView):
             'rol': usuario.rol if usuario else None,
             'es_superusuario': es_superusuario(request),
         })
+
+
+class IniciarSesionView(ObtainAuthToken):
+    """
+    POST /api/auth/token/: recibe `username` y `password` y entrega el token.
+
+    Igual que la vista de DRF, pero si el token guardado ya venció
+    (authentication.py), lo reemplaza por uno nuevo: sin esto, el login
+    entregaría un token que la API rechaza de inmediato. La respuesta
+    incluye `vence`, la fecha y hora en que hay que volver a entrar.
+    """
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        usuario = serializer.validated_data['user']
+
+        token, _ = Token.objects.get_or_create(user=usuario)
+        if esta_vencido(token):
+            token.delete()
+            token = Token.objects.create(user=usuario)
+
+        return Response({'token': token.key, 'vence': vencimiento(token)})
 
 
 class CerrarSesionView(APIView):
