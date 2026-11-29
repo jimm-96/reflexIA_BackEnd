@@ -18,6 +18,7 @@ urlpatterns = [
     # Autenticación (HU-08): obtener un token y consultar la sesión actual.
     path('auth/token/', obtain_auth_token, name='auth-token'),
     path('auth/yo/', views.UsuarioActualView.as_view(), name='auth-yo'),
+    path('auth/salir/', views.CerrarSesionView.as_view(), name='auth-salir'),
     # Ruta pública para Render y Locust: responde 200 si la API está en línea.
     path('salud/', views.SaludView.as_view(), name='salud'),
     path('', include(router.urls)),

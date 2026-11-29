@@ -1,6 +1,8 @@
+from django.contrib.auth import logout
 from rest_framework import filters, viewsets
+from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -135,6 +137,25 @@ class UsuarioActualView(APIView):
             'rol': usuario.rol if usuario else None,
             'es_superusuario': es_superusuario(request),
         })
+
+
+class CerrarSesionView(APIView):
+    """
+    POST /api/auth/salir/: cierra la sesión borrando el token.
+
+    DRF entrega un solo token por cuenta, así que se cierra la sesión en
+    todos los equipos donde se haya iniciado. El próximo login entrega un
+    token nuevo. También cierra la sesión de Django de la API navegable.
+
+    Basta con haber iniciado sesión: un correo revocado también puede salir.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        Token.objects.filter(user=request.user).delete()
+        logout(request)
+        return Response({'mensaje': 'Sesión cerrada.'})
 
 
 class RutaNoEncontradaView(APIView):
