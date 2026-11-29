@@ -1,8 +1,9 @@
 """
 Pruebas de cuentas y sesiones (tarea B-4).
 
-Parte 2: la cuenta de Django se crea, se renombra y se borra junto con el
-correo de la whitelist (signals.py).
+- La cuenta de Django se crea, se renombra y se borra junto con el correo
+  de la whitelist (signals.py).
+- POST /api/auth/salir/ cierra la sesión.
 """
 
 from django.contrib.auth import get_user_model
@@ -95,3 +96,68 @@ class CuentaConLaWhitelistTests(TestCase):
         usuario.delete()
 
         self.assertTrue(User.objects.filter(username='jefe@ucen.cl').exists())
+
+
+class CerrarSesionTests(TestCase):
+    def setUp(self):
+        self.usuario = UsuarioAutorizado.objects.create(correo='sesion@ucen.cl', rol='teacher')
+        cuenta = User.objects.get(username='sesion@ucen.cl')
+        cuenta.set_password('clave-segura-123')
+        cuenta.save()
+
+    def iniciar_sesion(self):
+        response = APIClient().post(
+            '/api/auth/token/',
+            {'username': 'sesion@ucen.cl', 'password': 'clave-segura-123'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.data['token']
+
+    def cliente_con(self, token):
+        cliente = APIClient()
+        cliente.credentials(HTTP_AUTHORIZATION=f'Token {token}')
+        return cliente
+
+    def test_salir_borra_el_token(self):
+        token = self.iniciar_sesion()
+
+        response = self.cliente_con(token).post('/api/auth/salir/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Token.objects.filter(key=token).exists())
+
+    def test_despues_de_salir_el_token_responde_401(self):
+        token = self.iniciar_sesion()
+        self.cliente_con(token).post('/api/auth/salir/')
+
+        response = self.cliente_con(token).get('/api/talleres/')
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_al_volver_a_entrar_recibe_un_token_nuevo(self):
+        token = self.iniciar_sesion()
+        self.cliente_con(token).post('/api/auth/salir/')
+
+        nuevo = self.iniciar_sesion()
+
+        self.assertNotEqual(nuevo, token)
+        self.assertEqual(self.cliente_con(nuevo).get('/api/talleres/').status_code, 200)
+
+    def test_un_correo_revocado_tambien_puede_salir(self):
+        token = self.iniciar_sesion()
+        self.usuario.estado = 'revoked'
+        self.usuario.save()
+
+        response = self.cliente_con(token).post('/api/auth/salir/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Token.objects.filter(key=token).exists())
+
+    def test_sin_sesion_responde_401(self):
+        self.assertEqual(APIClient().post('/api/auth/salir/').status_code, 401)
+
+    def test_solo_acepta_post(self):
+        token = self.iniciar_sesion()
+
+        self.assertEqual(self.cliente_con(token).get('/api/auth/salir/').status_code, 405)
