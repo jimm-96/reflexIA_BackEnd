@@ -195,6 +195,12 @@ STORAGES = {
 # API responde 401 con el código "sesion_vencida" y hay que volver a entrar.
 TOKEN_HORAS = config('TOKEN_HORAS', default=2, cast=int)
 
+# Bloqueo del login (tarea B-4, reflexIA_App/bloqueo_login.py): tras
+# LOGIN_INTENTOS_MAXIMOS contraseñas incorrectas para un mismo correo, ese
+# correo no puede iniciar sesión durante LOGIN_BLOQUEO_MINUTOS.
+LOGIN_INTENTOS_MAXIMOS = config('LOGIN_INTENTOS_MAXIMOS', default=5, cast=int)
+LOGIN_BLOQUEO_MINUTOS = config('LOGIN_BLOQUEO_MINUTOS', default=6, cast=int)
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'reflexIA_App.authentication.TokenConVencimiento',

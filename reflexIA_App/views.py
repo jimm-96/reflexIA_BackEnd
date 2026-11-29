@@ -2,12 +2,19 @@ from django.contrib.auth import logout
 from rest_framework import filters, viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import ErrorDetail, NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .authentication import esta_vencido, vencimiento
+from .bloqueo_login import (
+    CuentaBloqueada,
+    limpiar_fallos,
+    mensaje_de_fallo,
+    registrar_fallo,
+    segundos_de_bloqueo,
+)
 from .models import (
     Evaluacion,
     Innovacion,
@@ -149,12 +156,37 @@ class IniciarSesionView(ObtainAuthToken):
     (authentication.py), lo reemplaza por uno nuevo: sin esto, el login
     entregaría un token que la API rechaza de inmediato. La respuesta
     incluye `vence`, la fecha y hora en que hay que volver a entrar.
+
+    Tras LOGIN_INTENTOS_MAXIMOS contraseñas incorrectas, el correo queda
+    bloqueado LOGIN_BLOQUEO_MINUTOS (bloqueo_login.py). Cada fallo avisa
+    cuántos intentos quedan.
     """
 
     def post(self, request, *args, **kwargs):
+        correo = request.data.get('username', '') if hasattr(request.data, 'get') else ''
+
+        segundos = segundos_de_bloqueo(correo)
+        if segundos:
+            raise CuentaBloqueada(segundos)
+
         serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except ValidationError as error:
+            # Solo cuenta como intento una contraseña incorrecta, no un
+            # formulario incompleto (por ejemplo, sin contraseña).
+            generales = error.detail.get('non_field_errors', []) if isinstance(error.detail, dict) else []
+            if not any(getattr(e, 'code', None) == 'authorization' for e in generales):
+                raise
+            restantes = registrar_fallo(correo)
+            if restantes == 0:
+                raise CuentaBloqueada(segundos_de_bloqueo(correo))
+            raise ValidationError(
+                {'non_field_errors': [ErrorDetail(mensaje_de_fallo(restantes), code='intentos_restantes')]}
+            )
+
         usuario = serializer.validated_data['user']
+        limpiar_fallos(correo)
 
         token, _ = Token.objects.get_or_create(user=usuario)
         if esta_vencido(token):

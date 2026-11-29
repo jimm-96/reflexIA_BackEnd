@@ -37,6 +37,7 @@ from rest_framework.settings import api_settings
 from rest_framework.views import exception_handler
 
 from .authentication import SesionVencida
+from .bloqueo_login import CuentaBloqueada
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,7 @@ logger = logging.getLogger(__name__)
 # que coincide.
 CODIGOS_DE_ERROR = [
     (SesionVencida, 'sesion_vencida'),
+    (CuentaBloqueada, 'cuenta_bloqueada'),
     (exceptions.ValidationError, 'validacion'),
     (exceptions.ParseError, 'json_invalido'),
     (exceptions.NotAuthenticated, 'no_autenticado'),
