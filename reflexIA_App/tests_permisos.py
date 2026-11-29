@@ -137,6 +137,13 @@ class UsuarioActualTests(PermisosTestCase):
         self.assertEqual(response.data['rol'], 'teacher')
         self.assertFalse(response.data['es_superusuario'])
 
+    def test_devuelve_el_id_de_la_whitelist(self):
+        # Es el id que el estudiante envía como `estudiante` al crear una
+        # reflexión, no el de su cuenta de Django.
+        response = self.cliente(self.estudiante).get('/api/auth/yo/')
+
+        self.assertEqual(response.data['id'], self.estudiante.id)
+
     def test_superusuario_sin_whitelist_no_tiene_rol(self):
         superusuario = get_user_model().objects.create_superuser(
             username='root', email='root@ejemplo.cl', password=None,
@@ -147,6 +154,7 @@ class UsuarioActualTests(PermisosTestCase):
         response = cliente.get('/api/auth/yo/')
 
         self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data['id'])
         self.assertIsNone(response.data['rol'])
         self.assertTrue(response.data['es_superusuario'])
 

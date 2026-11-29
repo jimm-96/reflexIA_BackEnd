@@ -118,6 +118,10 @@ class UsuarioActualView(APIView):
     Equivale a `verifyUserAccess` del frontend: confirma que el correo de
     la sesión está activo en la whitelist y devuelve su rol, para que el
     frontend sepa a qué panel redirigir.
+
+    `id` es el de `UsuarioAutorizado` (no el de la cuenta de Django): es el
+    que el frontend envía como `estudiante` al crear una reflexión o un
+    intento. Un superusuario sin whitelist recibe `null`.
     """
 
     permission_classes = [EstaEnWhitelist]
@@ -125,6 +129,7 @@ class UsuarioActualView(APIView):
     def get(self, request):
         usuario = obtener_usuario_reflexia(request)
         return Response({
+            'id': usuario.id if usuario else None,
             'correo': usuario.correo if usuario else request.user.email,
             'nombre': usuario.nombre if usuario else request.user.get_full_name(),
             'rol': usuario.rol if usuario else None,
