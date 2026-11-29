@@ -153,6 +153,8 @@ Carga los 5 casos ilustrativos del frontend con sus pasos. Usa los ids 1 a 5 de 
 python manage.py test
 ```
 
+Catálogo de las 118 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
 
