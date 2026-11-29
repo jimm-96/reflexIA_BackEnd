@@ -46,7 +46,8 @@ reflexIA_BackEnd/
 │   ├── tests_errores.py  # Pruebas automáticas del formato de errores
 │   ├── tests_configuracion.py # Pruebas de CORS y de la ruta de salud
 │   ├── tests_cuentas.py  # Pruebas de cuentas, cierre, vencimiento y bloqueo del login
-│   └── fixtures/         # Datos de ejemplo (casos de la biblioteca de innovaciones)
+│   ├── tests_datos_iniciales.py # Pruebas de los fixtures
+│   └── fixtures/         # Datos iniciales: talleres, preguntas e innovaciones
 ├── docs/                 # Documentación
 ├── .env.example          # Plantilla de variables de entorno (copiar como .env)
 ├── manage.py
@@ -142,18 +143,24 @@ python manage.py runserver
 | `http://127.0.0.1:8000/admin/` | Panel de administración de Django |
 | `http://127.0.0.1:8000/api/` | Raíz de la API (interfaz navegable de DRF) |
 
-### 9. (Opcional) Cargar los casos de ejemplo de la biblioteca
+### 9. Cargar los datos iniciales
 ```bash
-python manage.py loaddata innovaciones
+python manage.py loaddata talleres preguntas innovaciones
 ```
-Carga los 5 casos ilustrativos del frontend con sus pasos. Usa los ids 1 a 5 de innovaciones y 1 a 20 de pasos: si ya existen, los sobrescribe.
+| Fixture | Qué carga | Ids |
+|---|---|---|
+| `talleres` | Los 4 talleres con sus títulos oficiales. El objetivo, la actividad y el producto de los talleres 3 y 4 son **provisionales** (marcados así) hasta tener los documentos de la profesora; sin fecha límite y con 3 intentos. | 1 a 4 |
+| `preguntas` | Las 30 preguntas **de ejemplo** del cuestionario, con 4 alternativas cada una y la correcta marcada. La profesora enviará las definitivas. | 1 a 30 y alternativas 1 a 120 |
+| `innovaciones` | Los 5 casos ilustrativos de la biblioteca con sus pasos. | 1 a 5 y pasos 1 a 20 |
+
+Si esos ids ya existen, `loaddata` los sobrescribe. La whitelist no va en un fixture: se carga a mano en `/admin/`.
 
 ### 10. Ejecutar las pruebas
 ```bash
 python manage.py test
 ```
 
-Catálogo de las 118 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+Catálogo de las 125 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
 
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
