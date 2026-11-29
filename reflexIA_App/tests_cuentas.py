@@ -5,11 +5,14 @@ Pruebas de cuentas y sesiones (tarea B-4).
   de la whitelist (signals.py).
 - POST /api/auth/salir/ cierra la sesión.
 - El token vence a las TOKEN_HORAS desde que se inició sesión.
+- Tras 5 contraseñas incorrectas, el correo queda bloqueado 6 minutos.
 """
 
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -103,6 +106,10 @@ class CuentaConLaWhitelistTests(TestCase):
         self.assertTrue(User.objects.filter(username='jefe@ucen.cl').exists())
 
 
+# El hash de contraseñas de Django es lento a propósito (contra la fuerza
+# bruta). Estas pruebas inician sesión muchas veces, así que usan uno rápido;
+# la aplicación sigue usando el normal.
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class SesionTestCase(TestCase):
     """Un profesor con contraseña, y métodos para iniciar sesión."""
 
@@ -227,3 +234,93 @@ class VencimientoTests(SesionTestCase):
         self.envejecer(token, horas=4)
 
         self.assertEqual(self.cliente_con(token).get('/api/talleres/').status_code, 200)
+
+
+@override_settings(LOGIN_INTENTOS_MAXIMOS=5, LOGIN_BLOQUEO_MINUTOS=6)
+class BloqueoDelLoginTests(SesionTestCase):
+    def setUp(self):
+        super().setUp()
+        # Los contadores viven en la caché: se limpian para que cada prueba
+        # parta de cero.
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def intentar(self, password, correo='sesion@ucen.cl'):
+        return APIClient().post(
+            '/api/auth/token/', {'username': correo, 'password': password}, format='json',
+        )
+
+    def test_cada_fallo_avisa_cuantos_intentos_quedan(self):
+        mensajes = [self.intentar('mala').json()['mensaje'] for _ in range(4)]
+
+        self.assertEqual(mensajes, [
+            'Usuario o contraseña incorrectos. Te quedan 4 intentos antes de que tu cuenta se bloquee por 6 minutos.',
+            'Usuario o contraseña incorrectos. Te quedan 3 intentos antes de que tu cuenta se bloquee por 6 minutos.',
+            'Usuario o contraseña incorrectos. Te quedan 2 intentos antes de que tu cuenta se bloquee por 6 minutos.',
+            'Usuario o contraseña incorrectos. Te queda 1 intento antes de que tu cuenta se bloquee por 6 minutos.',
+        ])
+
+    def test_el_quinto_fallo_bloquea_la_cuenta(self):
+        for _ in range(4):
+            self.intentar('mala')
+
+        response = self.intentar('mala')
+
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.json()['error'], 'cuenta_bloqueada')
+        self.assertEqual(
+            response.json()['mensaje'],
+            'Demasiados intentos fallidos: tu cuenta está bloqueada. Vuelve a intentarlo en 6 minutos.',
+        )
+        self.assertEqual(response.headers['Retry-After'], '360')
+
+    def test_bloqueada_rechaza_incluso_la_contrasena_correcta(self):
+        for _ in range(5):
+            self.intentar('mala')
+
+        response = self.intentar('clave-segura-123')
+
+        self.assertEqual(response.status_code, 429)
+        self.assertFalse(Token.objects.exists())
+
+    def test_despues_de_6_minutos_puede_entrar(self):
+        for _ in range(5):
+            self.intentar('mala')
+
+        # Se adelanta el reloj: 6 minutos y 1 segundo después.
+        mas_tarde = timezone.now() + timedelta(minutes=6, seconds=1)
+        with mock.patch('reflexIA_App.bloqueo_login.timezone.now', return_value=mas_tarde):
+            response = self.intentar('clave-segura-123')
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_un_login_correcto_reinicia_el_contador(self):
+        for _ in range(3):
+            self.intentar('mala')
+        self.intentar('clave-segura-123')
+
+        response = self.intentar('mala')
+
+        self.assertIn('Te quedan 4 intentos', response.json()['mensaje'])
+
+    def test_el_correo_se_cuenta_sin_mayusculas(self):
+        for _ in range(4):
+            self.intentar('mala', correo='Sesion@UCEN.cl')
+
+        self.assertEqual(self.intentar('mala').status_code, 429)
+
+    def test_el_bloqueo_de_un_correo_no_afecta_a_otro(self):
+        UsuarioAutorizado.objects.create(correo='companero@ucen.cl')
+        cuenta = User.objects.get(username='companero@ucen.cl')
+        cuenta.set_password('otra-clave-456')
+        cuenta.save()
+        for _ in range(5):
+            self.intentar('mala')
+
+        self.assertEqual(self.intentar('otra-clave-456', correo='companero@ucen.cl').status_code, 200)
+
+    def test_un_formulario_incompleto_no_cuenta_como_intento(self):
+        for _ in range(5):
+            APIClient().post('/api/auth/token/', {'username': 'sesion@ucen.cl'}, format='json')
+
+        self.assertEqual(self.intentar('clave-segura-123').status_code, 200)
