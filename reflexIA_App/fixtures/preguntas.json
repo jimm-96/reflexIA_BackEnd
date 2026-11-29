@@ -1,0 +1,1322 @@
+[
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 1,
+    "fields": {
+      "enunciado": "¿Qué es la reflexión profesional en el contexto de la práctica pedagógica?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 1,
+    "fields": {
+      "pregunta": 1,
+      "texto": "Un proceso de autoevaluación superficial sobre el desempeño laboral.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 2,
+    "fields": {
+      "pregunta": 1,
+      "texto": "Un proceso sistemático de análisis crítico de la propia práctica docente para mejorarla.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 3,
+    "fields": {
+      "pregunta": 1,
+      "texto": "Una revisión administrativa de los contenidos enseñados en clase.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 4,
+    "fields": {
+      "pregunta": 1,
+      "texto": "Un requisito burocrático para cumplir con las normativas institucionales.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 2,
+    "fields": {
+      "enunciado": "¿Cuál es el propósito principal de un incidente crítico en la reflexión docente?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 5,
+    "fields": {
+      "pregunta": 2,
+      "texto": "Documentar errores para fines disciplinarios.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 6,
+    "fields": {
+      "pregunta": 2,
+      "texto": "Identificar un momento significativo de la práctica para analizarlo en profundidad.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 7,
+    "fields": {
+      "pregunta": 2,
+      "texto": "Reportar problemas de infraestructura escolar.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 8,
+    "fields": {
+      "pregunta": 2,
+      "texto": "Evaluar el rendimiento académico de los estudiantes.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 3,
+    "fields": {
+      "enunciado": "Según Donald Schön, ¿qué diferencia la \"reflexión en la acción\" de la \"reflexión sobre la acción\"?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 9,
+    "fields": {
+      "pregunta": 3,
+      "texto": "La primera ocurre durante la práctica y la segunda después de ella.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 10,
+    "fields": {
+      "pregunta": 3,
+      "texto": "La primera es teórica y la segunda es práctica.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 11,
+    "fields": {
+      "pregunta": 3,
+      "texto": "La primera es individual y la segunda es grupal.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 12,
+    "fields": {
+      "pregunta": 3,
+      "texto": "No hay diferencia; son sinónimos.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 4,
+    "fields": {
+      "enunciado": "¿Qué elemento es fundamental en el análisis de un incidente crítico?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 13,
+    "fields": {
+      "pregunta": 4,
+      "texto": "La opinión personal sin fundamento teórico.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 14,
+    "fields": {
+      "pregunta": 4,
+      "texto": "El contexto, los actores involucrados y la relevancia pedagógica.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 15,
+    "fields": {
+      "pregunta": 4,
+      "texto": "Únicamente la descripción cronológica de los hechos.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 16,
+    "fields": {
+      "pregunta": 4,
+      "texto": "La calificación numérica del desempeño estudiantil.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 5,
+    "fields": {
+      "enunciado": "¿Por qué es importante la anonimización de datos en los relatos reflexivos?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 17,
+    "fields": {
+      "pregunta": 5,
+      "texto": "Para cumplir con las normativas de privacidad y proteger la identidad de los involucrados.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 18,
+    "fields": {
+      "pregunta": 5,
+      "texto": "Para hacer los relatos más interesantes literariamente.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 19,
+    "fields": {
+      "pregunta": 5,
+      "texto": "No es importante; los nombres reales mejoran la veracidad del relato.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 20,
+    "fields": {
+      "pregunta": 5,
+      "texto": "Solo es necesaria si el relato se publica en redes sociales.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 6,
+    "fields": {
+      "enunciado": "¿Qué caracteriza a una innovación pedagógica derivada de la reflexión profesional?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 21,
+    "fields": {
+      "pregunta": 6,
+      "texto": "Adoptar la última tecnología disponible sin evaluar su pertinencia.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 22,
+    "fields": {
+      "pregunta": 6,
+      "texto": "Proponer cambios fundamentados en el análisis reflexivo y sustentados teóricamente.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 23,
+    "fields": {
+      "pregunta": 6,
+      "texto": "Copiar estrategias exitosas de otros contextos sin adaptarlas.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 24,
+    "fields": {
+      "pregunta": 6,
+      "texto": "Mantener las mismas prácticas pero con materiales diferentes.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 7,
+    "fields": {
+      "enunciado": "¿Cuál es el rol de la retroalimentación formativa en el proceso de reflexión?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 25,
+    "fields": {
+      "pregunta": 7,
+      "texto": "Calificar numéricamente el desempeño del estudiante.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 26,
+    "fields": {
+      "pregunta": 7,
+      "texto": "Orientar al estudiante para profundizar su análisis sin escribir por él.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 27,
+    "fields": {
+      "pregunta": 7,
+      "texto": "Corregir y reescribir los textos del estudiante.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 28,
+    "fields": {
+      "pregunta": 7,
+      "texto": "Aprobar o reprobar automáticamente las reflexiones.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 8,
+    "fields": {
+      "enunciado": "¿Qué se entiende por \"ciclo reflexivo\" en la práctica profesional docente?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 29,
+    "fields": {
+      "pregunta": 8,
+      "texto": "Un proceso lineal que se realiza una sola vez al final del semestre.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 30,
+    "fields": {
+      "pregunta": 8,
+      "texto": "Un proceso iterativo de observación, análisis, planificación y acción para la mejora continua.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 31,
+    "fields": {
+      "pregunta": 8,
+      "texto": "La repetición mecánica de las mismas actividades pedagógicas.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 32,
+    "fields": {
+      "pregunta": 8,
+      "texto": "Un trámite administrativo que se completa al inicio de cada práctica.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 9,
+    "fields": {
+      "enunciado": "¿Qué papel cumple el marco teórico en la reflexión profesional?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 33,
+    "fields": {
+      "pregunta": 9,
+      "texto": "Es un adorno académico sin aplicación práctica.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 34,
+    "fields": {
+      "pregunta": 9,
+      "texto": "Proporciona fundamentos conceptuales para analizar la práctica con rigor.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 35,
+    "fields": {
+      "pregunta": 9,
+      "texto": "Reemplaza la experiencia práctica del docente.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 36,
+    "fields": {
+      "pregunta": 9,
+      "texto": "Solo sirve para las evaluaciones escritas, no para la práctica real.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 10,
+    "fields": {
+      "enunciado": "¿Qué aspecto del contexto es relevante al describir un incidente crítico?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 37,
+    "fields": {
+      "pregunta": 10,
+      "texto": "Solo la infraestructura del establecimiento.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 38,
+    "fields": {
+      "pregunta": 10,
+      "texto": "Las características de los alumnos, la infraestructura y los conocimientos previos.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 39,
+    "fields": {
+      "pregunta": 10,
+      "texto": "Únicamente los datos personales de los alumnos involucrados.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 40,
+    "fields": {
+      "pregunta": 10,
+      "texto": "El clima del día en que ocurrió el incidente.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 11,
+    "fields": {
+      "enunciado": "¿Qué nivel de reflexión implica cuestionar las premisas y valores subyacentes a la propia práctica?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 41,
+    "fields": {
+      "pregunta": 11,
+      "texto": "Reflexión técnica.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 42,
+    "fields": {
+      "pregunta": 11,
+      "texto": "Reflexión descriptiva.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 43,
+    "fields": {
+      "pregunta": 11,
+      "texto": "Reflexión crítica.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 44,
+    "fields": {
+      "pregunta": 11,
+      "texto": "Reflexión superficial.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 12,
+    "fields": {
+      "enunciado": "¿Cuál es la diferencia entre un relato descriptivo y un relato reflexivo?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 45,
+    "fields": {
+      "pregunta": 12,
+      "texto": "No hay diferencia; ambos narran lo que sucedió.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 46,
+    "fields": {
+      "pregunta": 12,
+      "texto": "El descriptivo narra hechos; el reflexivo analiza e interpreta su significado pedagógico.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 47,
+    "fields": {
+      "pregunta": 12,
+      "texto": "El descriptivo es más largo; el reflexivo es breve.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 48,
+    "fields": {
+      "pregunta": 12,
+      "texto": "El descriptivo usa datos cuantitativos; el reflexivo usa poesía.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 13,
+    "fields": {
+      "enunciado": "¿Qué implica la \"actuación mejorada\" como resultado del ciclo reflexivo?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 49,
+    "fields": {
+      "pregunta": 13,
+      "texto": "Repetir las mismas prácticas con mayor rapidez.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 50,
+    "fields": {
+      "pregunta": 13,
+      "texto": "Proponer e implementar cambios pedagógicos fundamentados en la reflexión realizada.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 51,
+    "fields": {
+      "pregunta": 13,
+      "texto": "Obtener una mejor calificación en la evaluación docente.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 52,
+    "fields": {
+      "pregunta": 13,
+      "texto": "Cambiar de establecimiento educacional.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 14,
+    "fields": {
+      "enunciado": "¿Por qué la reflexión profesional debe estar respaldada por literatura pedagógica?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 53,
+    "fields": {
+      "pregunta": 14,
+      "texto": "Porque es un requisito formal sin valor real.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 54,
+    "fields": {
+      "pregunta": 14,
+      "texto": "Para que el análisis trascienda la opinión personal y tenga rigor académico.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 55,
+    "fields": {
+      "pregunta": 14,
+      "texto": "Para aumentar la extensión del texto escrito.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 56,
+    "fields": {
+      "pregunta": 14,
+      "texto": "Solo es necesario en investigaciones de posgrado.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 15,
+    "fields": {
+      "enunciado": "¿Qué función cumple el profesor guía en el proceso de reflexión del estudiante en práctica?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 57,
+    "fields": {
+      "pregunta": 15,
+      "texto": "Escribir las reflexiones en nombre del estudiante.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 58,
+    "fields": {
+      "pregunta": 15,
+      "texto": "Monitorear el avance, orientar la profundización y validar la retroalimentación.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 59,
+    "fields": {
+      "pregunta": 15,
+      "texto": "Calificar únicamente con nota numérica sin comentarios.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 60,
+    "fields": {
+      "pregunta": 15,
+      "texto": "Desentenderse del proceso hasta la entrega final.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 16,
+    "fields": {
+      "enunciado": "¿Qué aporta la socialización de las reflexiones en la clase semanal?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 61,
+    "fields": {
+      "pregunta": 16,
+      "texto": "Nada relevante; es una pérdida de tiempo.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 62,
+    "fields": {
+      "pregunta": 16,
+      "texto": "Permite el aprendizaje entre pares y enriquece el análisis con múltiples perspectivas.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 63,
+    "fields": {
+      "pregunta": 16,
+      "texto": "Sirve únicamente para comparar calificaciones.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 64,
+    "fields": {
+      "pregunta": 16,
+      "texto": "Es un espacio solo para quejas sobre las escuelas de práctica.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 17,
+    "fields": {
+      "enunciado": "¿Qué característica debe tener una pregunta reflexiva eficaz?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 65,
+    "fields": {
+      "pregunta": 17,
+      "texto": "Debe poder responderse con \"sí\" o \"no\".",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 66,
+    "fields": {
+      "pregunta": 17,
+      "texto": "Debe invitar al análisis profundo y la conexión con fundamentos teóricos.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 67,
+    "fields": {
+      "pregunta": 17,
+      "texto": "Debe ser lo más ambigua posible.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 68,
+    "fields": {
+      "pregunta": 17,
+      "texto": "Debe referirse exclusivamente a datos cuantitativos.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 18,
+    "fields": {
+      "enunciado": "¿Por qué se limitan los intentos de revisión por taller en la plataforma?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 69,
+    "fields": {
+      "pregunta": 18,
+      "texto": "Para reducir costos de procesamiento computacional.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 70,
+    "fields": {
+      "pregunta": 18,
+      "texto": "Para fomentar un análisis pausado y riguroso en cada entrega.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 71,
+    "fields": {
+      "pregunta": 18,
+      "texto": "Para castigar a los estudiantes que cometen errores.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 72,
+    "fields": {
+      "pregunta": 18,
+      "texto": "No hay razón pedagógica; es una limitación técnica.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 19,
+    "fields": {
+      "enunciado": "¿Qué modelo teórico propone niveles progresivos de reflexión (técnica, práctica y crítica)?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 73,
+    "fields": {
+      "pregunta": 19,
+      "texto": "La taxonomía de Bloom.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 74,
+    "fields": {
+      "pregunta": 19,
+      "texto": "Los niveles de reflexión de Van Manen.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 75,
+    "fields": {
+      "pregunta": 19,
+      "texto": "La pirámide de Maslow.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 76,
+    "fields": {
+      "pregunta": 19,
+      "texto": "El modelo de inteligencias múltiples de Gardner.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 20,
+    "fields": {
+      "enunciado": "¿Qué se entiende por \"sustento teórico\" en el contexto de los talleres prácticos?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 77,
+    "fields": {
+      "pregunta": 20,
+      "texto": "Copiar definiciones de un diccionario.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 78,
+    "fields": {
+      "pregunta": 20,
+      "texto": "Vincular el análisis del incidente con autores, teorías y evidencia pedagógica pertinente.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 79,
+    "fields": {
+      "pregunta": 20,
+      "texto": "Incluir citas decorativas sin conexión con el análisis.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 80,
+    "fields": {
+      "pregunta": 20,
+      "texto": "Mencionar cualquier libro leído durante la carrera.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 21,
+    "fields": {
+      "enunciado": "¿Qué competencia se desarrolla al analizar la influencia de los actores en un incidente crítico?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 81,
+    "fields": {
+      "pregunta": 21,
+      "texto": "Competencia en gestión administrativa.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 82,
+    "fields": {
+      "pregunta": 21,
+      "texto": "Capacidad de comprender las dinámicas relacionales y su impacto en la práctica pedagógica.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 83,
+    "fields": {
+      "pregunta": 21,
+      "texto": "Habilidad para elaborar informes estadísticos.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 84,
+    "fields": {
+      "pregunta": 21,
+      "texto": "Competencia en resolución de conflictos laborales.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 22,
+    "fields": {
+      "enunciado": "¿Cuál es la diferencia entre reflexión individual y reflexión colaborativa?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 85,
+    "fields": {
+      "pregunta": 22,
+      "texto": "La individual es más valiosa porque no tiene sesgo.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 86,
+    "fields": {
+      "pregunta": 22,
+      "texto": "La individual es introspectiva; la colaborativa incorpora perspectivas de pares y mentores.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 87,
+    "fields": {
+      "pregunta": 22,
+      "texto": "La colaborativa reemplaza completamente la necesidad de reflexionar solo.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 88,
+    "fields": {
+      "pregunta": 22,
+      "texto": "No existe diferencia significativa entre ambas.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 23,
+    "fields": {
+      "enunciado": "¿Qué riesgo conlleva una reflexión sin fundamento teórico?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 89,
+    "fields": {
+      "pregunta": 23,
+      "texto": "Ninguno; la experiencia personal es suficiente.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 90,
+    "fields": {
+      "pregunta": 23,
+      "texto": "Quedarse en una descripción superficial sin análisis profundo ni rigor.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 91,
+    "fields": {
+      "pregunta": 23,
+      "texto": "Hacer reflexiones demasiado largas.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 92,
+    "fields": {
+      "pregunta": 23,
+      "texto": "Obtener mejor calificación por ser más auténtico.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 24,
+    "fields": {
+      "enunciado": "¿Qué significa que el proceso de reflexión sea \"asincrónico\" en esta plataforma?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 93,
+    "fields": {
+      "pregunta": 24,
+      "texto": "Que se realiza exclusivamente en la sala de clases.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 94,
+    "fields": {
+      "pregunta": 24,
+      "texto": "Que el estudiante puede redactar su reflexión en su propio tiempo, fuera de la clase.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 95,
+    "fields": {
+      "pregunta": 24,
+      "texto": "Que no tiene plazos de entrega.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 96,
+    "fields": {
+      "pregunta": 24,
+      "texto": "Que no requiere conexión a internet.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 25,
+    "fields": {
+      "enunciado": "¿Por qué la plataforma utiliza un flujo lineal de desbloqueo progresivo?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 97,
+    "fields": {
+      "pregunta": 25,
+      "texto": "Por limitaciones técnicas del sistema.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 98,
+    "fields": {
+      "pregunta": 25,
+      "texto": "Para asegurar que cada etapa se construya sobre las competencias adquiridas en la anterior.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 99,
+    "fields": {
+      "pregunta": 25,
+      "texto": "Para dificultar el avance de los estudiantes.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 100,
+    "fields": {
+      "pregunta": 25,
+      "texto": "No hay razón pedagógica para esta decisión.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 26,
+    "fields": {
+      "enunciado": "¿Qué es un \"impulso\" en el contexto de la retroalimentación de esta plataforma?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 101,
+    "fields": {
+      "pregunta": 26,
+      "texto": "Una corrección automática del texto del estudiante.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 102,
+    "fields": {
+      "pregunta": 26,
+      "texto": "Una orientación que señala qué elementos faltan o pueden profundizarse, sin dar la respuesta.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 103,
+    "fields": {
+      "pregunta": 26,
+      "texto": "Una calificación parcial del avance.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 104,
+    "fields": {
+      "pregunta": 26,
+      "texto": "Un mensaje motivacional genérico.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 27,
+    "fields": {
+      "enunciado": "¿Qué dimensión ética está presente en la reflexión sobre la práctica docente?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 105,
+    "fields": {
+      "pregunta": 27,
+      "texto": "Ninguna; la reflexión es puramente técnica.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 106,
+    "fields": {
+      "pregunta": 27,
+      "texto": "La responsabilidad hacia los estudiantes, la equidad y el respeto por la diversidad.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 107,
+    "fields": {
+      "pregunta": 27,
+      "texto": "Solo la ética de publicación académica.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 108,
+    "fields": {
+      "pregunta": 27,
+      "texto": "Únicamente el cumplimiento de horarios laborales.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 28,
+    "fields": {
+      "enunciado": "¿Qué criterio determina la relevancia pedagógica de un incidente crítico?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 109,
+    "fields": {
+      "pregunta": 28,
+      "texto": "Que sea dramático o espectacular.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 110,
+    "fields": {
+      "pregunta": 28,
+      "texto": "Que ofrezca oportunidades significativas de aprendizaje profesional sobre la práctica.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 111,
+    "fields": {
+      "pregunta": 28,
+      "texto": "Que involucre a la mayor cantidad de personas posible.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 112,
+    "fields": {
+      "pregunta": 28,
+      "texto": "Que haya sido registrado en video.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 29,
+    "fields": {
+      "enunciado": "¿Qué relación existe entre la reflexión profesional y el desarrollo de la identidad docente?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 113,
+    "fields": {
+      "pregunta": 29,
+      "texto": "No tienen relación; la identidad docente es innata.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 114,
+    "fields": {
+      "pregunta": 29,
+      "texto": "La reflexión continua contribuye a construir y fortalecer la identidad profesional docente.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 115,
+    "fields": {
+      "pregunta": 29,
+      "texto": "La identidad docente se define únicamente por el título universitario.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 116,
+    "fields": {
+      "pregunta": 29,
+      "texto": "La reflexión debilita la identidad docente al generar dudas.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.preguntateorica",
+    "pk": 30,
+    "fields": {
+      "enunciado": "¿Cuál es el propósito de la evaluación diagnóstica del marco teórico antes de iniciar los talleres?",
+      "activa": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 117,
+    "fields": {
+      "pregunta": 30,
+      "texto": "Filtrar y excluir a los estudiantes con menor rendimiento.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 118,
+    "fields": {
+      "pregunta": 30,
+      "texto": "Asegurar que el estudiante posea las bases conceptuales necesarias para una reflexión fundamentada.",
+      "es_correcta": true
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 119,
+    "fields": {
+      "pregunta": 30,
+      "texto": "Cumplir un trámite administrativo sin valor pedagógico.",
+      "es_correcta": false
+    }
+  },
+  {
+    "model": "reflexIA_App.alternativa",
+    "pk": 120,
+    "fields": {
+      "pregunta": 30,
+      "texto": "Generar una calificación inicial para el promedio final.",
+      "es_correcta": false
+    }
+  }
+]
