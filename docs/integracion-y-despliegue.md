@@ -51,6 +51,18 @@ python manage.py runserver   # crear un taller desde /admin/ y leerlo en /api/ta
   1. Bajar el backend a **Django 5.2 LTS** (soportado hasta abril de 2028) y usar `django-tidb` de la versión correspondiente.
   2. Pagar MySQL administrado (el plan Developer de Aiven cuesta unos USD 5 al mes) o usar PostgreSQL gratuito (por ejemplo, Neon). Esta última opción deja de ser MySQL, así que tendrían que decidirlo como equipo.
 
+**Resultado de la prueba (28-11-2026): TiDB funciona, con tres ajustes.** Cluster Starter `reflexia` en AWS N. Virginia (`us-east-1`), con límite de gasto de USD 0.
+
+| # | Problema encontrado | Solución aplicada en B-2 |
+|---|---|---|
+| 1 | `mysqlclient` no logra cifrar la conexión en Windows (`TLS/SSL error: SEC_E_DECRYPT_FAILURE`). | Conector **PyMySQL** (`reflexIA_Proyect/__init__.py`), que usa el TLS de Python. Conecta con TLS 1.3. |
+| 2 | Django 6.1 rechaza TiDB: `MySQL 8.4 or later is required (found 8.0.11)`. TiDB v8.5 se presenta como MySQL 8.0.11. | Backend **`django-tidb` 6.0.1** con `DB_ENGINE=tidb`: reconoce TiDB por su versión real. |
+| 3 | TiDB crea las bases con `utf8mb4_bin`, que distingue mayúsculas: buscar "rutina" no encontraba "Rutina". | Crear la base con `COLLATE utf8mb4_0900_ai_ci`, que ignora mayúsculas **y tildes**, como el buscador del frontend. |
+
+Con eso: `migrate` completo, **118 pruebas OK contra TiDB** (unos 6 minutos, por la distancia; en local tardan segundos) y la búsqueda sin tildes funcionando.
+
+> **Decisión pendiente (#18):** `django-tidb` 6.0.1 declara soporte para **Django 6.0**, no 6.1. Funciona con todas las pruebas, pero es una combinación sin soporte oficial. Opciones: **A)** seguir así (recomendado: está probado) o **B)** bajar a Django 6.0 y repetir las pruebas.
+
 > **No usen XAMPP para el MySQL local.** Trae MariaDB 10.4, más antiguo que la versión mínima que exige Django 6.1. Instalen **MySQL Community Server 8.4 LTS** (incluye MySQL Workbench) o usen Docker.
 
 ### 1.2 Ajustes del backend que la integración necesita
@@ -153,7 +165,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| D-1 | Base de datos de producción: prueba de viabilidad de TiDB y elección final (1.1). | Estudiante 1 | — | ⏳ | Issue #19 | |
+| D-1 | Base de datos de producción: prueba de viabilidad de TiDB y elección final (1.1). | Estudiante 1 | — | ✅ | Issue #19 | TiDB funciona con PyMySQL, `django-tidb` 6.0.1 y `utf8mb4_0900_ai_ci` (28-11-2026). Falta decidir en #18 si se sigue con Django 6.1. |
 | D-2 | Acordar los cambios del backend para integrar (1.2). | Todos | — | ⏳ | Issue #18 | |
 | D-3 | Generar la `SECRET_KEY` de producción (1.3). | Estudiante 1 | — | ⏳ | Issue #22 | Desde B-1 la clave se lee de `DJANGO_SECRET_KEY`. La de producción se genera al configurar Render (B-6). |
 | D-4 | Herramienta de pruebas del frontend (1.4). | Todos | — | ✅ | | Jest y React Testing Library, como exige la pauta (27-11-2026). |
@@ -165,7 +177,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
 | B-1 | Configuración por variables de entorno y `.env.example`. | Estudiante 1 | D-3 | ✅ | `config-produccion` (PR #17) | |
-| B-2 | MySQL local y configuración para TiDB. | Estudiante 1 | D-1 | ⏳ | Issue #19 | |
+| B-2 | MySQL local y configuración para TiDB. | Estudiante 1 | D-1 | 🔄 | `mysql` · Issue #19 | `DB_ENGINE`: `mysql`, `tidb` o `sqlite`. |
 | B-3 | CORS, WhiteNoise, gunicorn y `/api/salud/`. | Estudiante 1 | B-1 | ✅ | `config-produccion` (PR #17) | Con pruebas en `tests_configuracion.py`. gunicorn no corre en Windows: se prueba en Render (B-6). |
 | B-4 | Cuentas y sesiones: cuenta junto con la whitelist, cierre de sesión, vencimiento, límite de contraseñas e `id` en `/auth/yo/`. | Estudiante 1 | B-1 | 🔄 | `cuentas-sesiones` · Issue #20 | |
 | B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | ⏳ | Issue #21 | |
@@ -387,72 +399,36 @@ DB_SSL=False
 
 ### B-2. MySQL (local) y TiDB (producción)
 
-**Local, una vez por integrante.** Con MySQL 8.4 instalado, abrir MySQL Workbench o la consola `mysql -u root -p`:
+**Hecho** en la rama `mysql` (issue #19), según el resultado de la prueba de la sección 1.1.
+
+`DB_ENGINE` elige la base (`reflexIA_Proyect/settings.py`):
+
+| `DB_ENGINE` | Base | Backend de Django |
+|---|---|---|
+| `mysql` (por defecto) | MySQL 8.4 local, para desarrollar | `django.db.backends.mysql` |
+| `tidb` | TiDB Cloud Starter, en producción | `django_tidb` (no sirve contra un MySQL real) |
+| `sqlite` | Archivo `db.sqlite3`, solo para equipos sin MySQL | `django.db.backends.sqlite3` |
+
+Un valor distinto detiene Django con un error claro. Los datos de conexión van en `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` y `DB_SSL` (TLS con los certificados de `certifi`; `True` para TiDB). La base de pruebas (`test_reflexia`) se crea con `utf8mb4_0900_ai_ci`. El conector es PyMySQL en todos los casos.
+
+La base del proyecto es **MySQL**: la demostración y el despliegue la usan. `sqlite` queda como salida para correr las pruebas sin MySQL; las pruebas no dependen del motor.
+
+**Local, una vez por integrante.** Instalar **MySQL Community Server 8.4 LTS** (instalador MSI: configuración *Development Computer*, puerto 3306, servicio de Windows `MySQL84`; no hace falta abrir el firewall). Luego, en la consola (`"C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" -u root -p`):
 
 ```sql
-CREATE DATABASE reflexia CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'reflexia'@'localhost' IDENTIFIED BY 'cambiar';
+CREATE DATABASE reflexia CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE USER 'reflexia'@'localhost' IDENTIFIED BY 'una-clave-propia';
 GRANT ALL PRIVILEGES ON reflexia.* TO 'reflexia'@'localhost';
 -- Django crea una base "test_reflexia" para las pruebas:
 GRANT ALL PRIVILEGES ON test_reflexia.* TO 'reflexia'@'localhost';
 FLUSH PRIVILEGES;
 ```
 
-```bash
-pip install mysqlclient certifi
-pip freeze > requirements.txt
-```
+La misma clave va en `DB_PASSWORD` del `.env`. Si no coinciden, Django responde `Access denied for user 'reflexia'@'localhost'`; se arregla, como `root`, con `ALTER USER 'reflexia'@'localhost' IDENTIFIED BY '<la clave del .env>';` (MySQL no permite ver una contraseña, solo cambiarla).
 
-`settings.py`:
+**TiDB.** En el panel del cluster, botón **Connect**: copiar host, puerto (`4000`) y usuario (`xxxx.root`), y generar la contraseña (se muestra **una sola vez**). En el *SQL Editor*: `CREATE DATABASE reflexia COLLATE utf8mb4_0900_ai_ci;` (**Run** ejecuta solo la instrucción donde está el cursor; `Shift + Ctrl + Enter`, todas). En producción esos datos van en las variables de Render, con `DB_ENGINE=tidb` y `DB_SSL=True`. No apunten el `.env` local a TiDB para desarrollar: las pruebas tardan minutos y se usaría la base de producción.
 
-```python
-import certifi
-
-if config('DB_ENGINE', default='mysql') == 'mysql':
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.mysql',
-            'NAME': config('DB_NAME'),
-            'USER': config('DB_USER'),
-            'PASSWORD': config('DB_PASSWORD'),
-            'HOST': config('DB_HOST', default='127.0.0.1'),
-            'PORT': config('DB_PORT', default='3306'),
-            'OPTIONS': {'charset': 'utf8mb4'},
-        }
-    }
-    # TiDB Cloud exige conexión cifrada (TLS).
-    if config('DB_SSL', default=False, cast=bool):
-        DATABASES['default']['OPTIONS']['ssl'] = {'ca': certifi.where()}
-else:
-    # Solo para correr las pruebas en un equipo sin MySQL (DB_ENGINE=sqlite).
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-        }
-    }
-```
-
-La base del proyecto es **MySQL**: es el valor por defecto en local y en producción. `DB_ENGINE=sqlite` queda solo como salida para correr las pruebas en un equipo sin MySQL; la demostración y el despliegue usan MySQL. Las pruebas no dependen del motor.
-
-**TiDB.** En el panel del cluster, botón **Connect**: copiar host, puerto (`4000`), usuario (`xxxx.root`) y contraseña. Crear la base `reflexia` desde el *SQL Editor* del panel (`CREATE DATABASE reflexia;`). Esos datos van solo en las variables de entorno de Render, con `DB_SSL=True`.
-
-**Si `mysqlclient` no compila** (en Render aparece `mysql_config not found` o un error de `pkg-config`), cambiar al conector en Python puro:
-
-```bash
-pip uninstall mysqlclient && pip install PyMySQL && pip freeze > requirements.txt
-```
-
-```python
-# reflexIA_Proyect/__init__.py
-import pymysql
-
-# Django 6.1 exige mysqlclient 2.2.1 o superior; PyMySQL se presenta como compatible.
-pymysql.version_info = (2, 2, 1, 'final', 0)
-pymysql.install_as_MySQLdb()
-```
-
-Después: `python manage.py migrate` y `python manage.py test`. Deben pasar las 81 pruebas actuales.
+Después: `python manage.py migrate` y `python manage.py test`. Con MySQL local pasan las 118 pruebas en unos segundos.
 
 ### B-3. CORS, archivos estáticos, servidor de producción y ruta de salud
 
