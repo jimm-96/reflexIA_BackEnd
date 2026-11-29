@@ -46,9 +46,11 @@ Todas las respuestas de error de `/api/` tienen la misma forma. El código de es
 | 400 | `json_invalido` | El cuerpo no es un JSON válido. | "El cuerpo de la petición no es un JSON válido. Revisa las comillas, comas y llaves." |
 | 401 | `no_autenticado` | La petición no trae token ni sesión. | "Debes iniciar sesión para usar la API: envía el encabezado "Authorization: Token <token>"." |
 | 401 | `credenciales_invalidas` | El token no existe o la cuenta está desactivada. | "El token no es válido o la cuenta está desactivada. Vuelve a iniciar sesión." |
+| 401 | `sesion_vencida` | El token pasó su plazo (`TOKEN_HORAS`). El frontend debe mandar al login. | "Tu sesión venció. Vuelve a iniciar sesión." |
 | 403 | `sin_permiso` | Correo fuera de la whitelist, rol sin permiso o registro ajeno. | "Tu rol no tiene permiso para realizar esta acción." |
 | 404 | `no_encontrado` | El registro o la ruta no existen. | "No existe un registro con id 999 en talleres." |
 | 405 | `metodo_no_permitido` | El método no se acepta en esa ruta. | "El método DELETE no está permitido en esta ruta. Métodos permitidos: GET, POST, HEAD, OPTIONS." |
+| 429 | `cuenta_bloqueada` | Demasiadas contraseñas incorrectas para un correo. Trae el encabezado `Retry-After` (segundos). | "Demasiados intentos fallidos: tu cuenta está bloqueada. Vuelve a intentarlo en 6 minutos." |
 | 415 | `tipo_no_soportado` | El cuerpo no viene como JSON ni como formulario. | "El formato "text/plain" no es compatible. Envía los datos como JSON (Content-Type: application/json)." |
 | 500 | `error_servidor` | Error no previsto (solo con `DEBUG=False`). | "Ocurrió un error inesperado en el servidor. Intenta de nuevo más tarde." |
 

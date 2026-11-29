@@ -73,8 +73,9 @@ Un estudiante que lista `/api/preguntas/` recibe las alternativas **sin** el cam
 
 | Método | Ruta | Qué hace | Requiere sesión |
 | :--- | :--- | :--- | :--- |
-| POST | `/api/auth/token/` | Recibe `username` y `password` y devuelve un token. | No |
-| GET | `/api/auth/yo/` | Devuelve correo, nombre y rol de quien hace la petición. Equivale a `restoreSession` del frontend (`authService.ts`). | Sí |
+| POST | `/api/auth/token/` | Recibe `username` y `password` y devuelve el token y cuándo vence. | No |
+| GET | `/api/auth/yo/` | Devuelve `id` (de la whitelist), correo, nombre y rol de quien hace la petición. Equivale a `restoreSession` del frontend (`authService.ts`). | Sí |
+| POST | `/api/auth/salir/` | Cierra la sesión: borra el token. | Sí (basta la sesión; no exige whitelist) |
 | — | `/api-auth/login/` | Login de sesión para la API navegable de DRF (botón "Log in"). | No |
 
 Ejemplo:
@@ -84,19 +85,92 @@ Ejemplo:
 curl -X POST http://127.0.0.1:8000/api/auth/token/ \
      -H "Content-Type: application/json" \
      -d '{"username": "profesor@ucen.cl", "password": "una-clave-segura"}'
-# → {"token": "9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b"}
+# → {"token": "9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b", "vence": "2026-11-28T18:30:00-03:00"}
 
 # 2. Usarlo en cada petición
 curl http://127.0.0.1:8000/api/auth/yo/ \
      -H "Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b"
-# → {"correo": "profesor@ucen.cl", "nombre": "", "rol": "teacher", "es_superusuario": false}
+# → {"id": 2, "correo": "profesor@ucen.cl", "nombre": "", "rol": "teacher", "es_superusuario": false}
+
+# 3. Cerrar sesión
+curl -X POST http://127.0.0.1:8000/api/auth/salir/ \
+     -H "Authorization: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b"
+# → {"mensaje": "Sesión cerrada."}
 ```
+
+## Cuentas y sesiones (tarea B-4)
+
+Lo necesario para usar el login en producción. Rama: `cuentas-sesiones` (issue #20).
+
+### La cuenta se crea con la whitelist
+
+Autorizar un correo no bastaba para entrar: también había que crear a mano su cuenta de Django. Ahora `signals.py` las mantiene juntas, se use la API, `/admin/` o un fixture:
+
+| En la whitelist | En la cuenta de Django |
+|---|---|
+| Autorizar un correo | Se crea: nombre de usuario y email = el correo en minúsculas, **sin contraseña**. Si ya existía una cuenta con ese correo, se usa esa. |
+| Cambiar el correo | Se renombra y conserva su contraseña. |
+| Revocar o restaurar | Nada: `EstaEnWhitelist` ya corta el acceso. |
+| Eliminar | Se borra, con su token. Si el correo se vuelve a autorizar, parte de cero. |
+
+Nunca se toca la cuenta de un superusuario o de alguien del staff.
+
+**Contraseña:** mientras no exista la activación por correo (CAM-05), la pone el administrador en `/admin/` → **Usuarios**. La app no pide contraseñas al autorizar.
+
+Las señales solo actúan al guardar o eliminar. Los correos que ya estaban en la whitelist antes de este cambio no tienen cuenta automática: basta con abrirlos en `/admin/` y guardarlos una vez.
+
+### Vencimiento de la sesión
+
+El token de DRF no vencía nunca. Ahora dura `TOKEN_HORAS` (2 horas por defecto, en el `.env`) **desde que se inicia sesión**, aunque la persona siga usando la app (`authentication.py`):
+
+- Pasado el plazo, la API responde `401` con `"error": "sesion_vencida"` y borra el token. El frontend debe mandar al login.
+- El login entrega un token nuevo si el guardado venció, y responde `vence` para que el frontend sepa cuándo.
+- Iniciar sesión de nuevo antes del plazo devuelve el mismo token: no cierra la sesión en otros equipos.
+
+Como el plazo es fijo, conviene que el frontend guarde los borradores seguido.
+
+### Cierre de sesión
+
+`POST /api/auth/salir/` borra el token. DRF entrega **un token por cuenta**, así que se cierra la sesión en todos los equipos de esa persona. Un correo revocado también puede salir.
+
+### Bloqueo por contraseñas incorrectas
+
+Sin límite, un programa podía probar miles de contraseñas (`bloqueo_login.py`):
+
+| Intento | Respuesta |
+|---|---|
+| 1.º a 4.º fallido | `400`: "Usuario o contraseña incorrectos. Te quedan N intentos antes de que tu cuenta se bloquee por 6 minutos." |
+| 5.º fallido | `429` con `"error": "cuenta_bloqueada"` y el encabezado `Retry-After`. |
+| Durante el bloqueo | `429` aunque la contraseña sea correcta, con los minutos que faltan. |
+
+- Se configura con `LOGIN_INTENTOS_MAXIMOS` (5) y `LOGIN_BLOQUEO_MINUTOS` (6).
+- Se cuenta **por correo**, no por IP: en el laboratorio varios computadores comparten IP. Contra: quien conozca un correo puede bloquearlo 6 minutos.
+- Se cuentan también los correos que no existen, para no revelar cuáles sí.
+- Un login correcto reinicia el contador. Un formulario incompleto (sin contraseña) no cuenta.
+- Los contadores viven en la caché en memoria: se pierden al reiniciar el servidor, y con varios procesos de gunicorn cada uno lleva su cuenta. Basta para Render gratuito, que usa uno; con más tráfico, usar una caché compartida (Redis).
+
+### Archivos y commits de B-4
+
+| # | Archivos | Mensaje |
+|---|---|---|
+| 1 | `views.py`, `tests_permisos.py` | `feat: devuelve el id de la whitelist en /api/auth/yo/` |
+| 2 | `signals.py`, `apps.py`, `tests_permisos.py`, `tests_errores.py` | `feat: crea y borra la cuenta de Django junto con la whitelist` |
+| 3 | `tests_cuentas.py` | `test: agrega pruebas de la cuenta creada con la whitelist` |
+| 4 | `views.py`, `urls.py` | `feat: agrega POST /api/auth/salir/ para cerrar la sesión` |
+| 5 | `tests_cuentas.py` | `test: agrega pruebas del cierre de sesión` |
+| 6 | `authentication.py`, `exceptions.py`, `views.py`, `urls.py`, `settings.py`, `.env.example` | `feat: hace vencer el token a las TOKEN_HORAS de iniciar sesión` |
+| 7 | `tests_cuentas.py` | `test: agrega pruebas del vencimiento del token` |
+| 8 | `bloqueo_login.py`, `views.py`, `exceptions.py`, `settings.py`, `.env.example`, `tests_errores.py` | `feat: bloquea el login por 6 minutos tras 5 contraseñas incorrectas` |
+| 9 | `tests_cuentas.py` | `test: agrega pruebas del bloqueo del login` |
+| 10 | `README.md`, `docs/` | `docs: documenta cuentas, cierre, vencimiento y bloqueo del login` |
+
+Las pruebas de `tests_cuentas.py` usan un hash de contraseñas rápido (MD5), porque inician sesión muchas veces; la aplicación sigue usando el normal.
 
 ## Cómo probarlo
 
 1. `python manage.py migrate` (crea la tabla de tokens de `rest_framework.authtoken`).
-2. En `/admin/` → **Usuarios autorizados**: crear `estudiante@ucen.cl` (Estudiante) y `profesor@ucen.cl` (Profesor guía).
-3. En `/admin/` → **Usuarios** (de Django): crear dos cuentas con **nombre de usuario** igual a esos correos y una contraseña. No necesitan ser staff.
+2. En `/admin/` → **Usuarios autorizados**: crear `estudiante@ucen.cl` (Estudiante) y `profesor@ucen.cl` (Profesor guía). Sus cuentas de Django se crean solas (B-4).
+3. En `/admin/` → **Usuarios** (de Django): abrir esas dos cuentas y ponerles una contraseña. No necesitan ser staff.
 4. Ir a `/api/talleres/` sin sesión: responde `401`.
 5. Con **Log in** (arriba a la derecha de la API navegable), entrar como el estudiante:
    - `/api/auth/yo/` muestra `"rol": "student"`.
@@ -105,7 +179,8 @@ curl http://127.0.0.1:8000/api/auth/yo/ \
    - `/api/usuarios/` responde `403`.
 6. Entrar como el profesor y comprobar que sí puede crear un taller.
 7. En `/admin/` → **Usuarios autorizados**, revocar al estudiante y comprobar que su sesión ya no puede leer `/api/talleres/` (`403`).
-8. `python manage.py test`: al cerrar esta etapa pasaban las 61 pruebas (30 de ellas en `tests_permisos.py`).
+8. `python manage.py test`: al cerrar esta etapa pasaban las 61 pruebas (30 de ellas en `tests_permisos.py`); con B-4 son 118.
+9. **B-4:** escribir mal la contraseña del estudiante en `/api/auth/token/` y ver el aviso de intentos restantes; al quinto, el `429`. Con el token del profesor, `POST /api/auth/salir/` y comprobar que ese token ya responde `401`.
 
 ## Archivos y commits
 
@@ -126,8 +201,8 @@ Cada commit deja las pruebas en verde. El commit 1 va primero porque, desde el c
 
 El proyecto dejó Firebase (27-11-2026): el frontend inicia sesión con este mismo login de Django. Lo pendiente está en [integracion-y-despliegue.md](./integracion-y-despliegue.md):
 
-- **Cuentas y sesiones (tarea B-4):** crear la cuenta de Django al autorizar un correo, cerrar sesión en el servidor, vencimiento del token, límite de intentos de contraseña e `id` en `/api/auth/yo/`.
-- **CORS (tarea B-3):** el frontend en `localhost:5173` necesita `django-cors-headers` para llamar a la API.
+- ~~Cuentas y sesiones (B-4) y CORS (B-3).~~ **Resueltos:** ver [Cuentas y sesiones](#cuentas-y-sesiones-tarea-b-4) y el PR #17.
+- **Activación de la cuenta por correo (CAM-05):** hoy el administrador pone la contraseña en `/admin/`. Requiere configurar un servicio de correo.
 - **Lectura de estudiantes para el profesor guía (tarea B-8):** hoy `/api/usuarios/` es solo del administrador.
 - **Permisos por campo (tarea B-I2):** hoy el estudiante puede editar cualquier campo de su reflexión, incluido `estado`. Que solo pueda pasarla de `draft` a `submitted`, y que el profesor la marque como revisada, son reglas de negocio de esa tarea, junto con que `intentos_usados` sea de solo lectura y que el estudiante no pueda eliminar su reflexión.
 - **Auditoría (RN-04, GAP-08):** no se registra quién hizo cada cambio.

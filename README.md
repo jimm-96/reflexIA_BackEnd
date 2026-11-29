@@ -35,6 +35,9 @@ reflexIA_BackEnd/
 │   ├── serializers.py    # Conversión de modelos a JSON
 │   ├── views.py          # ViewSets de la API, con los roles de cada uno
 │   ├── permissions.py    # Permisos: whitelist activa y rol
+│   ├── authentication.py # Token con vencimiento (TOKEN_HORAS)
+│   ├── bloqueo_login.py  # Bloqueo del login tras contraseñas incorrectas
+│   ├── signals.py        # Crea y borra la cuenta de Django junto con la whitelist
 │   ├── exceptions.py     # Formato uniforme de las respuestas de error
 │   ├── urls.py           # Router de DRF con los recursos y rutas de autenticación
 │   ├── admin.py          # Registro de modelos en el panel de administración
@@ -42,6 +45,7 @@ reflexIA_BackEnd/
 │   ├── tests_permisos.py # Pruebas automáticas de autenticación y permisos
 │   ├── tests_errores.py  # Pruebas automáticas del formato de errores
 │   ├── tests_configuracion.py # Pruebas de CORS y de la ruta de salud
+│   ├── tests_cuentas.py  # Pruebas de cuentas, cierre, vencimiento y bloqueo del login
 │   └── fixtures/         # Datos de ejemplo (casos de la biblioteca de innovaciones)
 ├── docs/                 # Documentación
 ├── .env.example          # Plantilla de variables de entorno (copiar como .env)
@@ -93,6 +97,8 @@ python -c "from django.core.management.utils import get_random_secret_key as k; 
 
 `CORS_ALLOWED_ORIGINS` indica qué frontends pueden llamar a la API desde el navegador, separados por coma y sin `/` al final. La plantilla trae el de Vite en local (`http://localhost:5173`); en producción se agrega la URL de Vercel. Si el frontend corre en otro puerto, hay que cambiarlo aquí o el navegador bloqueará las llamadas.
 
+`TOKEN_HORAS` (2) es cuánto dura una sesión. `LOGIN_INTENTOS_MAXIMOS` (5) y `LOGIN_BLOQUEO_MINUTOS` (6) controlan el bloqueo del login tras contraseñas incorrectas. Los tres tienen valor por defecto, así que pueden faltar en el `.env`.
+
 ### 5. Aplicar las migraciones
 ```bash
 python manage.py migrate
@@ -129,8 +135,8 @@ python manage.py test
 ### 10. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
 
-1. En `/admin/` → **Usuarios autorizados**: autorizar el correo con su rol (por ejemplo, `profesor@ucen.cl` como Profesor guía).
-2. En `/admin/` → **Usuarios** (de Django): crear una cuenta cuyo **nombre de usuario** sea ese mismo correo, con una contraseña.
+1. En `/admin/` → **Usuarios autorizados**: autorizar el correo con su rol (por ejemplo, `profesor@ucen.cl` como Profesor guía). Su cuenta de Django **se crea sola**, sin contraseña.
+2. En `/admin/` → **Usuarios** (de Django): abrir la cuenta con ese correo y ponerle una contraseña (enlace "este formulario", bajo el campo Contraseña).
 3. En la API navegable, usar **Log in** (arriba a la derecha) con esa cuenta.
 
 El superusuario del paso 6 puede hacer todo, sin rol de ReflexIA. Detalle en [docs/autenticacion-y-permisos.md](./docs/autenticacion-y-permisos.md).
@@ -149,8 +155,9 @@ Un estudiante solo ve y modifica sus propios registros, y no ve qué alternativa
 
 | Método | Ruta | Qué hace |
 | :--- | :--- | :--- |
-| POST | `/api/auth/token/` | Recibe `username` y `password` y devuelve `{"token": "..."}`. No requiere sesión. |
-| GET | `/api/auth/yo/` | Devuelve `correo`, `nombre`, `rol` y `es_superusuario` de quien hace la petición. |
+| POST | `/api/auth/token/` | Recibe `username` y `password` y devuelve `{"token": "...", "vence": "..."}`. No requiere sesión. Tras 5 contraseñas incorrectas, el correo queda bloqueado 6 minutos (`429`). |
+| GET | `/api/auth/yo/` | Devuelve `id`, `correo`, `nombre`, `rol` y `es_superusuario` de quien hace la petición. `id` es el de la whitelist. |
+| POST | `/api/auth/salir/` | Cierra la sesión: borra el token. |
 | — | `/api-auth/login/` | Login de sesión para la API navegable. |
 | GET | `/api/salud/` | Devuelve `{"estado": "ok"}` si la API está en línea. **Pública**: no requiere sesión. La usan Render y las pruebas de carga. |
 
@@ -167,7 +174,9 @@ Quién puede hacer qué (**L** leer · **C** crear · **E** editar y eliminar):
 | Evaluaciones | L (las suyas) | L C E | — |
 | Innovaciones | L (solo publicadas) | L C E | — |
 
-Explicación completa, decisiones y pendientes (como la creación de cuentas y el cierre de sesión, tarea B-4 de la integración): [docs/autenticacion-y-permisos.md](./docs/autenticacion-y-permisos.md).
+Las sesiones duran `TOKEN_HORAS` (2 horas por defecto): después, la API responde `401` con el código `sesion_vencida` y hay que volver a iniciar sesión.
+
+Explicación completa, decisiones y pendientes: [docs/autenticacion-y-permisos.md](./docs/autenticacion-y-permisos.md).
 
 ---
 
@@ -185,7 +194,7 @@ Todas las respuestas de error de la API tienen la misma forma; el código HTTP (
 }
 ```
 
-* `error`: código corto (`validacion`, `json_invalido`, `no_autenticado`, `credenciales_invalidas`, `sin_permiso`, `no_encontrado`, `metodo_no_permitido`, `tipo_no_soportado`, `error_servidor`).
+* `error`: código corto (`validacion`, `json_invalido`, `no_autenticado`, `credenciales_invalidas`, `sesion_vencida`, `cuenta_bloqueada`, `sin_permiso`, `no_encontrado`, `metodo_no_permitido`, `tipo_no_soportado`, `error_servidor`).
 * `mensaje`: texto general, listo para mostrar.
 * `campos`: errores de cada campo; vacío si el error no es de un campo.
 
