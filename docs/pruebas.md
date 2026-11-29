@@ -2,7 +2,7 @@
 
 Catálogo de las pruebas automáticas de la API de ReflexIA y cómo correrlas. Las pruebas del frontend (Jest + React Testing Library) están en `docs/pruebas.md` de [reflexIA](https://github.com/gvbr-iel/reflexIA).
 
-Herramienta: **`TestCase` de Django** con el `APIClient` de Django REST Framework. Cada prueba corre en una base de datos de prueba que Django crea y borra sola: no toca `db.sqlite3` ni la base de producción, y no necesita el servidor encendido.
+Herramienta: **`TestCase` de Django** con el `APIClient` de Django REST Framework. Las pruebas no necesitan el servidor encendido: Django crea una base de datos de prueba aparte, la usa y la borra al terminar, sin tocar los datos de desarrollo ni los de producción.
 
 **Cada integrante agrega aquí sus pruebas** en el mismo PR que las crea: una fila por prueba en la tabla de su clase y, si el archivo es nuevo, su sección.
 
@@ -10,7 +10,12 @@ Herramienta: **`TestCase` de Django** con el `APIClient` de Django REST Framewor
 
 ## Cómo correrlas
 
-Con el entorno virtual activado y las dependencias instaladas (`pip install -r requirements.txt`):
+Con el entorno virtual activado y las dependencias instaladas (`pip install -r requirements.txt`).
+
+**Base de datos.** Las pruebas usan el motor que indique `DB_ENGINE` en el `.env`:
+- `mysql` (por defecto): MySQL debe estar encendido, y Django crea la base `test_reflexia`. El usuario de la base necesita permiso sobre ella (ver [B-2](./integracion-y-despliegue.md#b-2-mysql-local-y-tidb-producción)).
+- `sqlite`: para un equipo sin MySQL, basta con `DB_ENGINE=sqlite`. Django usa una base en memoria.
+- No corran las pruebas contra TiDB (`tidb`): tardan minutos y usan el servidor de producción.
 
 | Qué | Comando |
 |---|---|
@@ -20,9 +25,11 @@ Con el entorno virtual activado y las dependencias instaladas (`pip install -r r
 | Una prueba | `python manage.py test reflexIA_App.tests_permisos.IntentosPermisosTests.test_un_intento_rendido_no_se_modifica` |
 | Con el nombre de cada prueba | `python manage.py test -v 2` |
 | Detenerse en el primer fallo | `python manage.py test --failfast` |
-| Más rápido, en paralelo | `python manage.py test --parallel` |
+| Más rápido, en paralelo (solo con `DB_ENGINE=sqlite`)* | `python manage.py test --parallel` |
 
 Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nombre_de_la_prueba` al final.
+
+\* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
 Al cierre de este documento: **118 pruebas en 5 archivos, todas pasan.**
 
