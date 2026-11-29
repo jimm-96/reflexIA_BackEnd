@@ -199,7 +199,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | Issue reflexIA#51 | |
 | P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ⏳ | Issue reflexIA#52 | |
 | P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ⏳ | Issue reflexIA#53 | |
-| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | ⏳ | Issue #24 | |
+| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | `p6-catalogo-pruebas` · Issue #24 | Catalogadas las 118 pruebas actuales (incluidas las de B-4). Faltan las de B-Q1, B-I2 y B-8, que agrega cada responsable. |
 | P-7 | `docs/pruebas.md` del frontend (catálogo completo). | Estudiante 2 (+ cada uno las suyas) | P-2 a P-5 | ⏳ | Issue reflexIA#54 | |
 
 ### Carga (sección 9)
@@ -744,7 +744,7 @@ El objetivo es un conjunto **documentado** en ambos lados, que cualquiera del eq
 
 ### 8.1 Backend (Django `TestCase`)
 
-Ya hay 81 pruebas (`tests.py`, `tests_permisos.py`, `tests_errores.py`). Se suman las de B-4, B-Q1, B-I2 y B-8.
+Hay 118 pruebas en 5 archivos (`tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py` y `tests_cuentas.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1, B-I2 y B-8.
 
 ```bash
 python manage.py test                                     # todas
@@ -754,11 +754,15 @@ python manage.py test reflexIA_App.tests_permisos.IntentosPermisosTests.test_un_
 python manage.py test -v 2                                # muestra el nombre de cada prueba
 ```
 
-`docs/pruebas.md` del backend (responsable: Estudiante 1, y cada integrante agrega las suyas): una tabla por archivo con **prueba · tipo (unitaria o de integración) · qué verifica · comando**. Ejemplo:
+[`docs/pruebas.md`](./pruebas.md) del backend (cada integrante agrega las suyas): una tabla por clase con **prueba · tipo (unitaria o de integración) · qué verifica**, y el comando de la clase. Ejemplo:
 
-| Prueba | Tipo | Qué verifica | Comando |
-|---|---|---|---|
-| `IntentosPermisosTests.test_estudiante_registra_sus_intentos_pero_no_los_de_otro` | Integración | Un estudiante no puede registrar intentos a nombre de otro (403). | `python manage.py test reflexIA_App.tests_permisos.IntentosPermisosTests.test_estudiante_registra_sus_intentos_pero_no_los_de_otro` |
+`IntentosPermisosTests` · `python manage.py test reflexIA_App.tests_permisos.IntentosPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_estudiante_registra_sus_intentos_pero_no_los_de_otro` | Integración | El estudiante registra sus intentos, pero no a nombre de otro (403). |
+
+Para una sola prueba se agrega su nombre al comando de la clase: `….IntentosPermisosTests.test_estudiante_registra_sus_intentos_pero_no_los_de_otro`.
 
 ### 8.2 Frontend (Jest + React Testing Library)
 
