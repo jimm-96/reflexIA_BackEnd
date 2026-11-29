@@ -26,13 +26,18 @@ from .models import (
 
 
 def crear_cuenta(correo, password=None, **extra):
-    """Cuenta de Django cuyo correo enlaza con la whitelist."""
-    return get_user_model().objects.create_user(
-        username=correo,
-        email=correo,
-        password=password,
-        **extra,
+    """
+    Cuenta de Django cuyo correo enlaza con la whitelist.
+
+    Si el correo ya está en la whitelist, su cuenta ya existe (signals.py):
+    se reutiliza y solo se le pone la contraseña.
+    """
+    cuenta, _ = get_user_model().objects.get_or_create(
+        username=correo, defaults={'email': correo, **extra},
     )
+    cuenta.set_password(password)
+    cuenta.save()
+    return cuenta
 
 
 class PermisosTestCase(TestCase):

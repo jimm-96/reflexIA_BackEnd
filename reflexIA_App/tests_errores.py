@@ -207,7 +207,7 @@ class OtrosErroresTests(ErroresTestCase):
         self.assertEqual(data['mensaje'], 'Usuario o contraseña incorrectos.')
 
     def test_sin_permiso_conserva_el_mensaje_del_rol(self):
-        get_user_model().objects.create_user(username='estudiante@ucen.cl', password=None)
+        # La cuenta del estudiante se creó junto con su correo en la whitelist.
         cliente = APIClient()
         cliente.force_authenticate(user=get_user_model().objects.get(username='estudiante@ucen.cl'))
 
