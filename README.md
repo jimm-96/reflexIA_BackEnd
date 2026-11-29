@@ -19,7 +19,7 @@ El proyecto completo tiene tres partes:
 * **Django REST Framework:** 3.18
 * **Configuración y producción:** `python-decouple` (lee el `.env`), `django-cors-headers` (permite llamadas desde el frontend), `whitenoise` (archivos estáticos) y `gunicorn` (servidor en Render).
 * **Despliegue:** **Render** (plan gratuito) para este backend; el frontend va en **Vercel**. Pasos en [docs/integracion-y-despliegue.md](./docs/integracion-y-despliegue.md) (B-6 y F-9).
-* **Base de datos:** **MySQL** (8.4 en local y TiDB Cloud Starter, compatible con MySQL, en producción). Mientras no se integre la tarea B-2, el código sigue usando SQLite.
+* **Base de datos:** **MySQL** (8.4 en local y TiDB Cloud Starter, compatible con MySQL, en producción). Se elige con `DB_ENGINE` en el `.env`: `mysql`, `tidb` o `sqlite`. El conector es PyMySQL.
 
 ---
 
@@ -99,19 +99,38 @@ python -c "from django.core.management.utils import get_random_secret_key as k; 
 
 `TOKEN_HORAS` (2) es cuánto dura una sesión. `LOGIN_INTENTOS_MAXIMOS` (5) y `LOGIN_BLOQUEO_MINUTOS` (6) controlan el bloqueo del login tras contraseñas incorrectas. Los tres tienen valor por defecto, así que pueden faltar en el `.env`.
 
-### 5. Aplicar las migraciones
+### 5. Crear la base de datos MySQL
+La base del proyecto es **MySQL 8.4**. Se prepara una sola vez por computador:
+
+1. Instalar **MySQL Community Server 8.4 LTS** (en Windows, el instalador MSI de dev.mysql.com). En el configurador: *Development Computer*, puerto `3306`, servicio de Windows `MySQL84`, y una contraseña para `root`. No uses XAMPP: trae MariaDB 10.4, que Django 6.1 no acepta.
+2. Abrir la consola como `root`:
+   * **PowerShell:** `& "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" -u root -p`
+   * **Git Bash:** `"/c/Program Files/MySQL/MySQL Server 8.4/bin/mysql.exe" -u root -p`
+3. Crear la base y el usuario del proyecto, con una clave propia:
+   ```sql
+   CREATE DATABASE reflexia CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+   CREATE USER 'reflexia'@'localhost' IDENTIFIED BY 'una-clave-propia';
+   GRANT ALL PRIVILEGES ON reflexia.* TO 'reflexia'@'localhost';
+   GRANT ALL PRIVILEGES ON test_reflexia.* TO 'reflexia'@'localhost';
+   FLUSH PRIVILEGES;
+   ```
+4. Poner esa misma clave en `DB_PASSWORD` del `.env`.
+
+> `utf8mb4_0900_ai_ci` hace que las búsquedas ignoren mayúsculas y tildes ("evaluacion" encuentra "evaluación"). Si Django responde `Access denied for user 'reflexia'@'localhost'`, la clave del `.env` no coincide: cámbiala como `root` con `ALTER USER 'reflexia'@'localhost' IDENTIFIED BY '<la clave del .env>';`.
+>
+> **Sin MySQL**, se puede trabajar con SQLite poniendo `DB_ENGINE=sqlite` en el `.env`. La demostración y el despliegue usan MySQL. En producción, la base es TiDB Cloud (`DB_ENGINE=tidb`, [B-2](./docs/integracion-y-despliegue.md#b-2-mysql-local-y-tidb-producción)).
+
+### 6. Aplicar las migraciones
 ```bash
 python manage.py migrate
 ```
 
-> Mientras no se integre la tarea B-2, `migrate` crea una base SQLite (`db.sqlite3`). Después, hay que crear antes la base MySQL y configurar el `.env` ([B-2](./docs/integracion-y-despliegue.md#b-2-mysql-local-y-tidb-producción)).
-
-### 6. Crear un superusuario para el panel de administración
+### 7. Crear un superusuario para el panel de administración
 ```bash
 python manage.py createsuperuser
 ```
 
-### 7. Ejecutar el servidor de desarrollo
+### 8. Ejecutar el servidor de desarrollo
 ```bash
 python manage.py runserver
 ```
@@ -121,25 +140,25 @@ python manage.py runserver
 | `http://127.0.0.1:8000/admin/` | Panel de administración de Django |
 | `http://127.0.0.1:8000/api/` | Raíz de la API (interfaz navegable de DRF) |
 
-### 8. (Opcional) Cargar los casos de ejemplo de la biblioteca
+### 9. (Opcional) Cargar los casos de ejemplo de la biblioteca
 ```bash
 python manage.py loaddata innovaciones
 ```
 Carga los 5 casos ilustrativos del frontend con sus pasos. Usa los ids 1 a 5 de innovaciones y 1 a 20 de pasos: si ya existen, los sobrescribe.
 
-### 9. Ejecutar las pruebas
+### 10. Ejecutar las pruebas
 ```bash
 python manage.py test
 ```
 
-### 10. Crear cuentas para probar cada rol
+### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
 
 1. En `/admin/` → **Usuarios autorizados**: autorizar el correo con su rol (por ejemplo, `profesor@ucen.cl` como Profesor guía). Su cuenta de Django **se crea sola**, sin contraseña.
 2. En `/admin/` → **Usuarios** (de Django): abrir la cuenta con ese correo y ponerle una contraseña (enlace "este formulario", bajo el campo Contraseña).
 3. En la API navegable, usar **Log in** (arriba a la derecha) con esa cuenta.
 
-El superusuario del paso 6 puede hacer todo, sin rol de ReflexIA. Detalle en [docs/autenticacion-y-permisos.md](./docs/autenticacion-y-permisos.md).
+El superusuario del paso 7 puede hacer todo, sin rol de ReflexIA. Detalle en [docs/autenticacion-y-permisos.md](./docs/autenticacion-y-permisos.md).
 
 ---
 

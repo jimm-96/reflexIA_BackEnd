@@ -144,7 +144,7 @@ if DB_ENGINE in ('mysql', 'tidb'):
             # real: ignora mayúsculas y tildes al buscar ("evaluacion"
             # encuentra "evaluación"), igual que el buscador del frontend.
             # TiDB usaría utf8mb4_bin, que distingue mayúsculas. La base real
-            # se crea a mano con la misma intercalación (README, paso 4).
+            # se crea a mano con la misma intercalación (README, paso 5).
             'TEST': {'CHARSET': 'utf8mb4', 'COLLATION': 'utf8mb4_0900_ai_ci'},
         }
     }
