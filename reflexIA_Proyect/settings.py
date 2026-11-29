@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 from pathlib import Path
 
 from decouple import Csv, config
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -113,14 +114,58 @@ WSGI_APPLICATION = 'reflexIA_Proyect.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
-# Por ahora SQLite. En una etapa posterior se cambia a MySQL.
+#
+# Base de datos según DB_ENGINE (tarea B-2). Los datos de conexión (DB_*) se
+# leen del .env:
+#
+# - mysql  (por defecto): MySQL 8.4 local, para desarrollar.
+# - tidb:  TiDB Cloud Starter (compatible con MySQL), en producción. Usa el
+#          backend django-tidb: Django 6.1 exige MySQL 8.4 y TiDB se presenta
+#          como 8.0.11, así que el backend normal lo rechaza. django-tidb lo
+#          reconoce por su versión real (ver docs/integracion-y-despliegue.md,
+#          resultado de D-1). No sirve contra un MySQL real.
+# - sqlite: solo para correr las pruebas en un equipo sin MySQL.
+#
+# El conector es PyMySQL (reflexIA_Proyect/__init__.py).
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+DB_ENGINE = config('DB_ENGINE', default='mysql')
+
+if DB_ENGINE in ('mysql', 'tidb'):
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django_tidb' if DB_ENGINE == 'tidb' else 'django.db.backends.mysql',
+            'NAME': config('DB_NAME'),
+            'USER': config('DB_USER'),
+            'PASSWORD': config('DB_PASSWORD'),
+            'HOST': config('DB_HOST', default='127.0.0.1'),
+            'PORT': config('DB_PORT', default='3306'),
+            'OPTIONS': {'charset': 'utf8mb4'},
+            # La base de pruebas se crea con la misma intercalación que la
+            # real: ignora mayúsculas y tildes al buscar ("evaluacion"
+            # encuentra "evaluación"), igual que el buscador del frontend.
+            # TiDB usaría utf8mb4_bin, que distingue mayúsculas. La base real
+            # se crea a mano con la misma intercalación (README, paso 5).
+            'TEST': {'CHARSET': 'utf8mb4', 'COLLATION': 'utf8mb4_0900_ai_ci'},
+        }
     }
-}
+    # TiDB Cloud exige conexión cifrada (TLS). certifi trae los certificados
+    # de las autoridades públicas, incluida la que firma el de TiDB.
+    if config('DB_SSL', default=False, cast=bool):
+        import certifi
+
+        DATABASES['default']['OPTIONS']['ssl'] = {'ca': certifi.where()}
+elif DB_ENGINE == 'sqlite':
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
+else:
+    # Un valor mal escrito no debe terminar, sin aviso, en otra base.
+    raise ImproperlyConfigured(
+        f'DB_ENGINE={DB_ENGINE!r} no es válido: usa mysql, tidb o sqlite.'
+    )
 
 
 # Password validation
