@@ -1,0 +1,438 @@
+# Pruebas del backend
+
+Catálogo de las pruebas automáticas de la API de ReflexIA y cómo correrlas. Las pruebas del frontend (Jest + React Testing Library) están en `docs/pruebas.md` de [reflexIA](https://github.com/gvbr-iel/reflexIA).
+
+Herramienta: **`TestCase` de Django** con el `APIClient` de Django REST Framework. Cada prueba corre en una base de datos de prueba que Django crea y borra sola: no toca `db.sqlite3` ni la base de producción, y no necesita el servidor encendido.
+
+**Cada integrante agrega aquí sus pruebas** en el mismo PR que las crea: una fila por prueba en la tabla de su clase y, si el archivo es nuevo, su sección.
+
+---
+
+## Cómo correrlas
+
+Con el entorno virtual activado y las dependencias instaladas (`pip install -r requirements.txt`):
+
+| Qué | Comando |
+|---|---|
+| Todas | `python manage.py test` |
+| Un archivo | `python manage.py test reflexIA_App.tests_permisos` |
+| Una clase | `python manage.py test reflexIA_App.tests_permisos.IntentosPermisosTests` |
+| Una prueba | `python manage.py test reflexIA_App.tests_permisos.IntentosPermisosTests.test_un_intento_rendido_no_se_modifica` |
+| Con el nombre de cada prueba | `python manage.py test -v 2` |
+| Detenerse en el primer fallo | `python manage.py test --failfast` |
+| Más rápido, en paralelo | `python manage.py test --parallel` |
+
+Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nombre_de_la_prueba` al final.
+
+Al cierre de este documento: **118 pruebas en 5 archivos, todas pasan.**
+
+**Tipos:**
+- **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
+- **Integración:** hace una petición HTTP de punta a punta (URL, autenticación, permisos, serializador, base de datos y formato de la respuesta).
+
+## Resumen
+
+| Archivo | Qué cubre | Pruebas | Tarea |
+|---|---|---|---|
+| [`tests_permisos.py`](#tests_permisospy-autenticación-y-permisos-por-rol) | Autenticación y permisos por rol | 31 | etapa 9 |
+| [`tests_cuentas.py`](#tests_cuentaspy-cuentas-y-sesiones) | Cuentas y sesiones | 28 | B-4 |
+| [`tests_errores.py`](#tests_errorespy-formato-uniforme-de-errores) | Formato uniforme de errores | 20 | etapa 10 |
+| [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (salud y CORS) | 8 | B-3 |
+| [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 31 | etapas 6 a 8 y DEC-15 |
+| **Total** | 20 unitarias y 98 de integración | **118** | |
+
+---
+
+## `tests_permisos.py`: Autenticación y permisos por rol
+
+Cada petición exige sesión, un correo activo en la whitelist y un rol permitido (RN-01, RN-02). Las clases parten con un usuario de cada rol, cada uno con su cuenta de Django y su token. **31 pruebas.** Tarea: etapa 9.
+
+```bash
+python manage.py test reflexIA_App.tests_permisos
+```
+
+### `AutenticacionTests`
+
+Sesión y whitelist. Comando: `python manage.py test reflexIA_App.tests_permisos.AutenticacionTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_sin_credenciales_responde_401` | Integración | Sin token, la API responde 401. |
+| `test_token_permite_usar_la_api` | Integración | Con un token válido se puede usar la API. |
+| `test_token_rechaza_credenciales_incorrectas` | Integración | El login con contraseña incorrecta no entrega token. |
+| `test_cuenta_fuera_de_la_whitelist_responde_403` | Integración | Una cuenta de Django sin correo en la whitelist recibe 403. |
+| `test_acceso_revocado_responde_403` | Integración | Un correo revocado recibe 403 aunque su token sea válido. |
+| `test_el_correo_se_compara_sin_mayusculas` | Integración | La whitelist reconoce el correo aunque cambien las mayúsculas. |
+
+### `UsuarioActualTests`
+
+`GET /api/auth/yo/`. Comando: `python manage.py test reflexIA_App.tests_permisos.UsuarioActualTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_devuelve_correo_y_rol_de_la_whitelist` | Integración | Devuelve el correo, el nombre y el rol de la whitelist. |
+| `test_devuelve_el_id_de_la_whitelist` | Integración | Devuelve el `id` de la whitelist (el que se envía como `estudiante`), no el de la cuenta de Django. |
+| `test_superusuario_sin_whitelist_no_tiene_rol` | Integración | Un superusuario que no está en la whitelist recibe `rol: null`. |
+| `test_sin_sesion_responde_401` | Integración | Sin sesión responde 401. |
+
+### `UsuariosPermisosTests`
+
+`/api/usuarios/` (whitelist). Comando: `python manage.py test reflexIA_App.tests_permisos.UsuariosPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_solo_el_administrador_gestiona_la_whitelist` | Integración | Solo el administrador gestiona la whitelist; el estudiante y el profesor reciben 403. |
+
+### `TalleresPermisosTests`
+
+`/api/talleres/`. Comando: `python manage.py test reflexIA_App.tests_permisos.TalleresPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_estudiante_lee_pero_no_crea` | Integración | El estudiante lee los talleres, pero no los crea. |
+| `test_profesor_crea_y_edita` | Integración | El profesor guía crea y edita talleres. |
+| `test_administrador_no_accede_a_los_talleres` | Integración | El administrador no tiene acceso a los talleres. |
+
+### `PreguntasPermisosTests`
+
+`/api/preguntas/`. Comando: `python manage.py test reflexIA_App.tests_permisos.PreguntasPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_estudiante_no_ve_la_respuesta_correcta_ni_preguntas_inactivas` | Integración | El estudiante no ve cuál es la alternativa correcta ni las preguntas inactivas. |
+| `test_profesor_ve_la_respuesta_correcta_y_todas_las_preguntas` | Integración | El profesor ve todas las preguntas con la respuesta correcta. |
+| `test_estudiante_no_crea_preguntas` | Integración | El estudiante no puede crear preguntas. |
+
+### `IntentosPermisosTests`
+
+`/api/intentos-cuestionario/`. Comando: `python manage.py test reflexIA_App.tests_permisos.IntentosPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_estudiante_registra_sus_intentos_pero_no_los_de_otro` | Integración | El estudiante registra sus intentos, pero no a nombre de otro (403). |
+| `test_estudiante_solo_ve_sus_intentos` | Integración | El estudiante solo ve sus intentos; los ajenos responden 404. |
+| `test_un_intento_rendido_no_se_modifica` | Integración | El estudiante no puede modificar un intento ya rendido (403): queda como registro. |
+| `test_profesor_ve_todos_pero_no_registra` | Integración | El profesor ve los intentos de todos, pero no registra intentos. |
+
+### `ReflexionesPermisosTests`
+
+`/api/reflexiones/`. Comando: `python manage.py test reflexIA_App.tests_permisos.ReflexionesPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_estudiante_no_puede_pasar_su_reflexion_a_otro` | Integración | El estudiante no puede asignar su reflexión a otro estudiante. |
+| `test_estudiante_no_ve_ni_edita_reflexiones_ajenas` | Integración | El estudiante no ve ni edita reflexiones ajenas. |
+| `test_profesor_lee_pero_no_escribe_reflexiones` | Integración | El profesor lee las reflexiones, pero no las escribe. |
+
+### `RetroalimentacionesPermisosTests`
+
+`/api/retroalimentaciones/`. Comando: `python manage.py test reflexIA_App.tests_permisos.RetroalimentacionesPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_estudiante_solo_lee_la_de_sus_reflexiones` | Integración | El estudiante solo lee la retroalimentación de sus reflexiones. |
+| `test_profesor_valida_la_retroalimentacion` | Integración | El profesor valida la retroalimentación de la IA. |
+
+### `EvaluacionesPermisosTests`
+
+`/api/evaluaciones/`. Comando: `python manage.py test reflexIA_App.tests_permisos.EvaluacionesPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_solo_el_profesor_pone_notas` | Integración | Solo el profesor guía pone notas. |
+| `test_estudiante_solo_ve_sus_notas` | Integración | El estudiante solo ve sus notas. |
+
+### `InnovacionesPermisosTests`
+
+`/api/innovaciones/`. Comando: `python manage.py test reflexIA_App.tests_permisos.InnovacionesPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_estudiante_solo_ve_las_publicadas` | Integración | El estudiante solo ve las innovaciones publicadas, aunque pida los borradores. |
+| `test_profesor_ve_borradores_y_publica` | Integración | El profesor ve los borradores y los publica. |
+| `test_estudiante_no_publica` | Integración | El estudiante no puede publicar innovaciones. |
+
+## `tests_cuentas.py`: Cuentas y sesiones
+
+La cuenta de Django se crea y se borra junto con la whitelist; cierre de sesión, vencimiento del token y bloqueo del login. **28 pruebas.** Tarea: B-4.
+
+```bash
+python manage.py test reflexIA_App.tests_cuentas
+```
+
+### `CuentaConLaWhitelistTests`
+
+La cuenta de Django sigue a la whitelist (`signals.py`). Comando: `python manage.py test reflexIA_App.tests_cuentas.CuentaConLaWhitelistTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_autorizar_un_correo_crea_su_cuenta_sin_contrasena` | Unitaria | Autorizar un correo crea su cuenta, sin contraseña. |
+| `test_autorizar_desde_la_api_tambien_crea_la_cuenta` | Integración | Autorizar por `POST /api/usuarios/` también crea la cuenta, con el correo en minúsculas. |
+| `test_una_cuenta_que_ya_existia_conserva_su_contrasena` | Unitaria | Si la cuenta ya existía, se usa esa y conserva su contraseña. |
+| `test_editar_sin_cambiar_el_correo_no_toca_la_cuenta` | Unitaria | Editar el registro sin cambiar el correo no modifica la cuenta. |
+| `test_cambiar_el_correo_renombra_la_cuenta` | Unitaria | Cambiar el correo renombra la cuenta y conserva la contraseña. |
+| `test_revocar_no_borra_la_cuenta` | Unitaria | Revocar el acceso no borra la cuenta. |
+| `test_eliminar_el_correo_borra_la_cuenta_y_su_token` | Unitaria | Eliminar el correo borra la cuenta y su token. |
+| `test_nunca_borra_la_cuenta_de_un_superusuario` | Unitaria | Nunca se borra la cuenta de un superusuario. |
+
+### `CerrarSesionTests`
+
+`POST /api/auth/salir/`. Comando: `python manage.py test reflexIA_App.tests_cuentas.CerrarSesionTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_salir_borra_el_token` | Integración | Cerrar sesión borra el token. |
+| `test_despues_de_salir_el_token_responde_401` | Integración | Después de salir, el token anterior responde 401. |
+| `test_al_volver_a_entrar_recibe_un_token_nuevo` | Integración | Al volver a entrar se recibe un token nuevo. |
+| `test_un_correo_revocado_tambien_puede_salir` | Integración | Un correo revocado también puede cerrar sesión. |
+| `test_sin_sesion_responde_401` | Integración | Sin sesión responde 401. |
+| `test_solo_acepta_post` | Integración | Solo acepta `POST`. |
+
+### `VencimientoTests`
+
+El token vence `TOKEN_HORAS` después de iniciar sesión (`authentication.py`). Comando: `python manage.py test reflexIA_App.tests_cuentas.VencimientoTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_el_login_dice_cuando_vence` | Integración | El login responde `vence` con la fecha y hora de vencimiento. |
+| `test_antes_del_plazo_el_token_funciona` | Integración | Antes del plazo, el token funciona. |
+| `test_un_token_vencido_responde_401_con_sesion_vencida` | Integración | Pasado el plazo, la API responde 401 con `sesion_vencida`. |
+| `test_el_login_reemplaza_un_token_vencido` | Integración | Si el token guardado venció, el login entrega uno nuevo. |
+| `test_el_login_reutiliza_un_token_vigente` | Integración | Si el token sigue vigente, el login devuelve el mismo: no cierra la sesión en otro equipo. |
+| `test_el_plazo_se_configura_con_token_horas` | Integración | El plazo cambia con la variable `TOKEN_HORAS`. |
+
+### `BloqueoDelLoginTests`
+
+Bloqueo tras contraseñas incorrectas (`bloqueo_login.py`). Comando: `python manage.py test reflexIA_App.tests_cuentas.BloqueoDelLoginTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_cada_fallo_avisa_cuantos_intentos_quedan` | Integración | Cada contraseña incorrecta responde 400 con los intentos que quedan. |
+| `test_el_quinto_fallo_bloquea_la_cuenta` | Integración | El quinto fallo responde 429 con `cuenta_bloqueada`. |
+| `test_bloqueada_rechaza_incluso_la_contrasena_correcta` | Integración | Durante el bloqueo, incluso la contraseña correcta recibe 429. |
+| `test_despues_de_6_minutos_puede_entrar` | Integración | Pasados 6 minutos (se adelanta el reloj) se puede entrar. |
+| `test_un_login_correcto_reinicia_el_contador` | Integración | Un login correcto reinicia el contador de fallos. |
+| `test_el_correo_se_cuenta_sin_mayusculas` | Integración | Los fallos se cuentan por correo sin importar las mayúsculas. |
+| `test_el_bloqueo_de_un_correo_no_afecta_a_otro` | Integración | Bloquear un correo no afecta a otro. |
+| `test_un_formulario_incompleto_no_cuenta_como_intento` | Integración | Un formulario sin contraseña no cuenta como intento fallido. |
+
+## `tests_errores.py`: Formato uniforme de errores
+
+Todos los errores responden `{"error", "mensaje", "campos"}` en español (`exceptions.py`). **20 pruebas.** Tarea: etapa 10.
+
+```bash
+python manage.py test reflexIA_App.tests_errores
+```
+
+### `ValidacionTests`
+
+Errores de validación (400). Comando: `python manage.py test reflexIA_App.tests_errores.ValidacionTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_campos_obligatorios_y_vacios` | Integración | Los campos obligatorios o vacíos aparecen en `campos` con un mensaje claro. |
+| `test_opcion_invalida_lista_las_opciones_validas` | Integración | Una opción inválida lista las opciones válidas. |
+| `test_nota_fuera_de_formato_explica_el_rango` | Integración | Una nota fuera de formato explica el rango permitido. |
+| `test_tipos_invalidos` | Integración | Un tipo de dato incorrecto da un mensaje en español. |
+| `test_llave_foranea_inexistente_o_de_otro_tipo` | Integración | Una referencia a un registro inexistente o de otro tipo se explica en su campo. |
+| `test_conserva_los_mensajes_propios_del_proyecto` | Integración | Se conservan los mensajes propios de los serializadores, no los de DRF. |
+| `test_correo_mal_escrito_recibe_un_solo_mensaje` | Integración | Un correo mal escrito recibe un solo mensaje. |
+| `test_error_general_va_en_el_mensaje` | Integración | Un error que no es de un campo va en `mensaje`. |
+| `test_filtro_invalido_usa_el_mismo_formato` | Integración | Un filtro inválido en la URL usa el mismo formato. |
+
+### `CuerpoDeLaPeticionTests`
+
+Cuerpo de la petición. Comando: `python manage.py test reflexIA_App.tests_errores.CuerpoDeLaPeticionTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_json_mal_escrito` | Integración | Un JSON mal escrito responde 400 con el formato uniforme. |
+| `test_cuerpo_que_no_es_un_objeto` | Integración | Un cuerpo que no es un objeto JSON responde 400. |
+| `test_formato_no_compatible` | Integración | Un `Content-Type` no compatible responde 415. |
+
+### `OtrosErroresTests`
+
+Errores que no son de validación. Comando: `python manage.py test reflexIA_App.tests_errores.OtrosErroresTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_registro_inexistente` | Integración | Un registro inexistente responde 404 indicando el id y el recurso. |
+| `test_ruta_inexistente_responde_json` | Integración | Una ruta inexistente de la API responde 404 en JSON, no en HTML. |
+| `test_ruta_sin_barra_final_sigue_redirigiendo` | Integración | Una ruta sin barra final sigue redirigiendo a la que la tiene. |
+| `test_metodo_no_permitido_lista_los_permitidos` | Integración | Un método no permitido responde 405 y lista los permitidos. |
+| `test_sin_sesion_y_token_invalido` | Integración | Sin sesión o con un token inválido responde 401 con el formato uniforme. |
+| `test_login_con_credenciales_incorrectas` | Integración | El login con credenciales incorrectas responde 400 con un mensaje claro. |
+| `test_sin_permiso_conserva_el_mensaje_del_rol` | Integración | Sin permiso responde 403 con el mensaje del rol. |
+| `test_error_inesperado_responde_json_sin_detalles_internos` | Integración | Un error inesperado responde 500 en JSON, sin mostrar detalles internos. |
+
+## `tests_configuracion.py`: Configuración para integrar y desplegar
+
+Ruta de salud y CORS para el frontend. **8 pruebas.** Tarea: B-3.
+
+```bash
+python manage.py test reflexIA_App.tests_configuracion
+```
+
+### `SaludTests`
+
+`GET /api/salud/` (la usan Render y las pruebas de carga). Comando: `python manage.py test reflexIA_App.tests_configuracion.SaludTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_responde_200_sin_sesion` | Integración | Responde 200 sin sesión. |
+| `test_un_token_invalido_no_la_hace_fallar` | Integración | Un token inválido no la hace fallar. |
+| `test_solo_acepta_get` | Integración | Solo acepta `GET`. |
+| `test_el_resto_de_la_api_sigue_pidiendo_sesion` | Integración | El resto de la API sigue pidiendo sesión. |
+
+### `CorsTests`
+
+CORS (`django-cors-headers`). Comando: `python manage.py test reflexIA_App.tests_configuracion.CorsTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_el_frontend_permitido_recibe_el_encabezado` | Integración | El origen del frontend permitido recibe `Access-Control-Allow-Origin`. |
+| `test_el_frontend_puede_enviar_el_token` | Integración | La consulta previa del navegador permite enviar el encabezado `Authorization`. |
+| `test_otro_origen_no_recibe_el_encabezado` | Integración | Un origen no permitido no recibe el encabezado. |
+| `test_los_errores_tambien_llevan_el_encabezado` | Integración | Las respuestas de error también lo llevan, para que el frontend pueda leer el 401. |
+
+## `tests.py`: Datos y validaciones
+
+Modelos, API y panel de administración de cada recurso. Usan un superusuario porque prueban datos y no permisos (los permisos están en `tests_permisos.py`). **31 pruebas.** Tarea: etapas 6 a 8 y DEC-15.
+
+```bash
+python manage.py test reflexIA_App.tests
+```
+
+### `RetroalimentacionApiTests`
+
+`/api/retroalimentaciones/`. Comando: `python manage.py test reflexIA_App.tests.RetroalimentacionApiTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_crud_y_relaciones_de_lectura` | Integración | Crear, listar, ver, modificar y eliminar; la respuesta incluye el correo del estudiante y el número del taller. |
+| `test_rechaza_reflexion_inexistente_estado_invalido_y_propuesta_ausente` | Integración | Rechaza una reflexión inexistente, un estado inválido y la falta de propuesta de la IA. |
+| `test_eliminar_reflexion_elimina_su_retroalimentacion` | Unitaria | Eliminar la reflexión elimina su retroalimentación. |
+
+### `EvaluacionApiTests`
+
+`/api/evaluaciones/`. Comando: `python manage.py test reflexIA_App.tests.EvaluacionApiTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_crud_devuelve_nota_numerica_y_relaciones` | Integración | Crear, listar, ver, modificar y eliminar; la nota sale como número. |
+| `test_acepta_limites_de_nota_y_rechaza_valores_fuera_de_rango_o_precision` | Integración | Acepta 1,0 y 7,0; rechaza 0,9, 7,1 y más de un decimal. |
+| `test_rechaza_profesor_relaciones_inexistentes_resultado_invalido_y_duplicado` | Integración | Rechaza un profesor como estudiante, referencias inexistentes, un resultado inválido y una nota repetida. |
+| `test_eliminar_estudiante_o_taller_elimina_evaluacion` | Unitaria | Eliminar el estudiante o el taller elimina la evaluación. |
+
+### `EtapasSeisYSieteAdminTests`
+
+Panel de administración de retroalimentaciones y evaluaciones. Comando: `python manage.py test reflexIA_App.tests.EtapasSeisYSieteAdminTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_modelos_estan_registrados_con_configuracion_esperada` | Unitaria | Están registrados con sus filtros y campos de solo lectura. |
+| `test_formulario_admin_filtra_rol_y_exhibe_campos_de_fecha_solo_lectura` | Integración | El formulario solo ofrece estudiantes y no permite editar la fecha. |
+
+### `InnovacionModeloTests`
+
+Modelo `Innovacion` y sus pasos. Comando: `python manage.py test reflexIA_App.tests.InnovacionModeloTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_innovacion_nueva_queda_sin_publicar` | Unitaria | Una innovación nueva queda sin publicar. |
+| `test_pasos_se_ordenan_y_no_repiten_orden` | Unitaria | Los pasos salen en orden y no se repite un número de orden. |
+| `test_eliminar_innovacion_elimina_sus_pasos` | Unitaria | Eliminar la innovación elimina sus pasos. |
+| `test_eliminar_autor_conserva_la_innovacion` | Unitaria | Eliminar al autor conserva la innovación, sin autor. |
+
+### `InnovacionApiTests`
+
+`/api/innovaciones/`. Comando: `python manage.py test reflexIA_App.tests.InnovacionApiTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_crud_entrega_pasos_etiquetas_y_autor` | Integración | Crear, listar, ver, modificar y eliminar, con los pasos, las etiquetas como lista y el correo del autor. |
+| `test_acepta_innovacion_sin_autor_ni_etiquetas` | Integración | Acepta una innovación sin autor ni etiquetas. |
+| `test_rechaza_autor_estudiante_o_inexistente_categoria_y_etiquetas_invalidas` | Integración | Rechaza un estudiante o un autor inexistente, una categoría inválida y etiquetas inválidas. |
+
+### `InnovacionFiltrosTests`
+
+Filtros de `/api/innovaciones/`. Comando: `python manage.py test reflexIA_App.tests.InnovacionFiltrosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_filtra_por_categoria_y_publicacion` | Integración | Filtra por categoría y por publicación. |
+| `test_busca_por_texto_y_combina_con_categoria` | Integración | Busca por texto y lo combina con la categoría. |
+| `test_rechaza_parametros_de_filtro_invalidos` | Integración | Rechaza filtros inválidos con 400. |
+
+### `InnovacionFixtureTests`
+
+Datos iniciales (`fixtures/`). Comando: `python manage.py test reflexIA_App.tests.InnovacionFixtureTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_carga_los_casos_de_ejemplo_del_frontend` | Unitaria | Carga las 5 innovaciones de ejemplo del frontend, publicadas y con sus 4 pasos. |
+
+### `EtapaOchoAdminTests`
+
+Panel de administración de innovaciones. Comando: `python manage.py test reflexIA_App.tests.EtapaOchoAdminTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_innovacion_esta_registrada_con_sus_pasos_en_linea` | Unitaria | Está registrada con sus pasos dentro del mismo formulario. |
+| `test_formulario_admin_solo_ofrece_autores_docentes_o_administradores` | Integración | El formulario solo ofrece como autor a profesores o administradores. |
+
+### `IntentoCuestionarioModeloTests`
+
+Modelo `IntentoCuestionario` (DEC-15). Comando: `python manage.py test reflexIA_App.tests.IntentoCuestionarioModeloTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_nota_maxima_baja_por_bloques_de_tres_intentos` | Unitaria | La nota máxima es 7,0 en los intentos 1 a 3, 5,0 en los 4 a 6 y 4,0 en los 7 a 9. |
+| `test_estado_por_defecto_es_completado` | Unitaria | El estado por defecto es `completed`. |
+| `test_rechaza_numero_fuera_de_rango_y_estado_en_curso` | Unitaria | Rechaza el intento 0, el 10 y el estado `in-progress`. |
+
+### `IntentoCuestionarioApiDec15Tests`
+
+`/api/intentos-cuestionario/` (DEC-15). Comando: `python manage.py test reflexIA_App.tests.IntentoCuestionarioApiDec15Tests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_crea_intento_con_numero_estado_y_nota_maxima` | Integración | Crea el intento con su número, su estado y la nota máxima como número (igual que `maxGrade` del frontend). |
+| `test_nota_maxima_es_solo_lectura` | Integración | La nota máxima la calcula el servidor: no se puede enviar. |
+| `test_rechaza_numero_repetido_del_mismo_estudiante` | Integración | Rechaza un número de intento repetido del mismo estudiante. |
+| `test_otro_estudiante_puede_usar_el_mismo_numero` | Integración | Otro estudiante puede usar el mismo número. |
+| `test_rechaza_numero_fuera_de_rango_y_estado_invalido` | Integración | Rechaza números fuera de 1 a 9 y estados inválidos, indicando el campo. |
+
+### `IntentoCuestionarioAdminDec15Tests`
+
+Panel de administración de intentos. Comando: `python manage.py test reflexIA_App.tests.IntentoCuestionarioAdminDec15Tests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_admin_muestra_numero_estado_y_nota_maxima` | Unitaria | La lista muestra el número, el estado y la nota máxima. |
+
+---
+
+## Pendientes
+
+Pruebas que se agregan con las tareas que faltan. Al terminar cada una, su responsable agrega aquí su sección y actualiza el total y el resumen.
+
+| Tarea | Qué deben probar | Responsable |
+|---|---|---|
+| B-Q1 | `POST /api/intentos-cuestionario/rendir/`: el servidor corrige las respuestas, calcula la nota con el tope del bloque, numera el intento y rechaza un envío tras aprobar o tras 9 intentos. | Estudiante 3 |
+| B-I2 | Pedir un impulso descuenta un intento y guardar un borrador no; rechaza un impulso sin intentos disponibles. | Estudiante 4 |
+| B-8 | `/api/estudiantes/`: el profesor guía ve a sus estudiantes; el estudiante no ve a otros. | Estudiante 4 |
+
+---
+
+## Cómo escribir una prueba
+
+- **Dónde:** en el archivo del tema (`tests_permisos.py`, `tests_cuentas.py`…) o en uno nuevo `tests_<tema>.py` dentro de `reflexIA_App/`. Django encuentra solos los archivos que empiezan con `tests`.
+- **Nombre en español** que diga qué se espera: `test_un_token_vencido_responde_401_con_sesion_vencida`. Una clase `…Tests` agrupa las de un mismo recurso o comportamiento.
+- **Datos:** créenlos en `setUp` o en una clase base (`PermisosTestCase`, `SesionTestCase`). Cada prueba parte de una base vacía.
+- **Permisos:** para probar un rol, usen un usuario de la whitelist con su cuenta y su token, como `PermisosTestCase.cliente(usuario)`. Para probar datos sin depender del rol, `cliente_superusuario()` de `tests.py`.
+- **Errores:** comprueben el código de estado y el formato `{error, mensaje, campos}`. `ErroresTestCase.assertError` lo hace en una línea.
+- **Varios casos parecidos:** `with self.subTest(...)` dentro de un `for`, así un caso que falla no oculta a los demás.
+- **Tiempo:** no esperen. Para el vencimiento, creen el token con una fecha anterior (`VencimientoTests`); para el bloqueo, adelanten el reloj con `mock.patch('reflexIA_App.bloqueo_login.timezone.now', ...)` (`BloqueoDelLoginTests`).
+- **Configuración:** `@override_settings(...)` cambia un ajuste solo durante la prueba (por ejemplo, `TOKEN_HORAS` o los orígenes de CORS).
+- **Host:** el `APIClient` usa el host `testserver`, que `ALLOWED_HOSTS` acepta durante las pruebas. Fuera de ellas (por ejemplo, en `manage.py shell`) hay que pasar `HTTP_HOST='localhost'`.
