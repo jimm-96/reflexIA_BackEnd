@@ -179,8 +179,9 @@ STORAGES = {
 # https://www.django-rest-framework.org/api-guide/authentication/
 #
 # Autenticación: quién hace la petición.
-# - TokenAuthentication: encabezado "Authorization: Token <token>", que se
-#   obtiene en POST /api/auth/token/. Es la que usará el frontend.
+# - TokenConVencimiento: encabezado "Authorization: Token <token>", que se
+#   obtiene en POST /api/auth/token/. Es la que usa el frontend. Es el token
+#   de DRF con un plazo de TOKEN_HORAS (reflexIA_App/authentication.py).
 # - SessionAuthentication: la sesión de /admin/ o de /api-auth/login/, para
 #   probar la API navegable desde el navegador.
 # Va primero Token para que una petición sin credenciales reciba 401
@@ -189,9 +190,20 @@ STORAGES = {
 # Permisos por defecto: toda la API exige un correo activo en la whitelist
 # (reflexIA_App/permissions.py). Cada ViewSet agrega además los roles que
 # pueden leer, crear y editar.
+
+# Horas que dura una sesión desde que se inicia (tarea B-4). Al vencer, la
+# API responde 401 con el código "sesion_vencida" y hay que volver a entrar.
+TOKEN_HORAS = config('TOKEN_HORAS', default=2, cast=int)
+
+# Bloqueo del login (tarea B-4, reflexIA_App/bloqueo_login.py): tras
+# LOGIN_INTENTOS_MAXIMOS contraseñas incorrectas para un mismo correo, ese
+# correo no puede iniciar sesión durante LOGIN_BLOQUEO_MINUTOS.
+LOGIN_INTENTOS_MAXIMOS = config('LOGIN_INTENTOS_MAXIMOS', default=5, cast=int)
+LOGIN_BLOQUEO_MINUTOS = config('LOGIN_BLOQUEO_MINUTOS', default=6, cast=int)
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
+        'reflexIA_App.authentication.TokenConVencimiento',
         'rest_framework.authentication.SessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [

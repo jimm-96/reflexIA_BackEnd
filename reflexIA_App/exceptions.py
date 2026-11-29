@@ -36,11 +36,16 @@ from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.views import exception_handler
 
+from .authentication import SesionVencida
+from .bloqueo_login import CuentaBloqueada
+
 logger = logging.getLogger(__name__)
 
 # Código corto de cada tipo de error. El orden importa: se usa el primero
 # que coincide.
 CODIGOS_DE_ERROR = [
+    (SesionVencida, 'sesion_vencida'),
+    (CuentaBloqueada, 'cuenta_bloqueada'),
     (exceptions.ValidationError, 'validacion'),
     (exceptions.ParseError, 'json_invalido'),
     (exceptions.NotAuthenticated, 'no_autenticado'),
@@ -117,6 +122,8 @@ def mensaje_general(exc, context):
         return 'El cuerpo de la petición no es un JSON válido. Revisa las comillas, comas y llaves.'
     if isinstance(exc, exceptions.NotAuthenticated):
         return 'Debes iniciar sesión para usar la API: envía el encabezado "Authorization: Token <token>".'
+    if isinstance(exc, SesionVencida):
+        return detalle
     if isinstance(exc, exceptions.AuthenticationFailed):
         return 'El token no es válido o la cuenta está desactivada. Vuelve a iniciar sesión.'
     if isinstance(exc, exceptions.PermissionDenied):

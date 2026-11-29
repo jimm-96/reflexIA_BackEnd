@@ -125,6 +125,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 - Al empezar, pasa la fila a 🔄 y anota la rama. Al abrir el PR, a 👀 con el número (`#15`). Al hacer merge, a ✅.
 - Si una tarea queda bloqueada, se marca ⛔ y se explica en "Notas" para que el equipo la vea.
 - Las decisiones (D-1 a D-6) se marcan ✅ cuando el equipo las acuerda, anotando la decisión en "Notas".
+- Cada tarea tiene un **issue** en GitHub (columna "Rama / PR"): las del backend en este repo y las del frontend en `reflexIA` (`reflexIA#40`). Al abrir el PR, escriban `Closes #<número>` en la descripción para que el issue se cierre solo al hacer merge.
 
 ### Cómo repartir y trabajar las tareas pendientes
 
@@ -152,77 +153,77 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| D-1 | Base de datos de producción: prueba de viabilidad de TiDB y elección final (1.1). | Estudiante 1 | — | ⏳ | | |
-| D-2 | Acordar los cambios del backend para integrar (1.2). | Todos | — | ⏳ | | |
-| D-3 | Generar la `SECRET_KEY` de producción (1.3). | Estudiante 1 | — | ⏳ | | Desde B-1 la clave se lee de `DJANGO_SECRET_KEY`. La de producción se genera al configurar Render (B-6). |
+| D-1 | Base de datos de producción: prueba de viabilidad de TiDB y elección final (1.1). | Estudiante 1 | — | ⏳ | Issue #19 | |
+| D-2 | Acordar los cambios del backend para integrar (1.2). | Todos | — | ⏳ | Issue #18 | |
+| D-3 | Generar la `SECRET_KEY` de producción (1.3). | Estudiante 1 | — | ⏳ | Issue #22 | Desde B-1 la clave se lee de `DJANGO_SECRET_KEY`. La de producción se genera al configurar Render (B-6). |
 | D-4 | Herramienta de pruebas del frontend (1.4). | Todos | — | ✅ | | Jest y React Testing Library, como exige la pauta (27-11-2026). |
-| D-5 | Acordar el alcance: qué queda fuera de la API (1.5). | Todos | — | ⏳ | | Propuesta actualizada el 27-11: sin Firebase. |
-| D-6 | Crear cuentas (TiDB, Render, Vercel), dar accesos y confirmar el reparto (1.6). | Todos | — | ⏳ | | Servicios de despliegue decididos: Vercel (frontend) y Render (backend). |
+| D-5 | Acordar el alcance: qué queda fuera de la API (1.5). | Todos | — | ⏳ | Issue #18 | Propuesta actualizada el 27-11: sin Firebase. |
+| D-6 | Crear cuentas (TiDB, Render, Vercel), dar accesos y confirmar el reparto (1.6). | Todos | — | ⏳ | Issue #18 | Servicios de despliegue decididos: Vercel (frontend) y Render (backend). |
 
 ### Backend (sección 5)
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| B-1 | Configuración por variables de entorno y `.env.example`. | Estudiante 1 | D-3 | 🔄 | `config-produccion` | |
-| B-2 | MySQL local y configuración para TiDB. | Estudiante 1 | D-1 | ⏳ | | |
-| B-3 | CORS, WhiteNoise, gunicorn y `/api/salud/`. | Estudiante 1 | B-1 | 🔄 | `config-produccion` | Con pruebas en `tests_configuracion.py`. gunicorn no corre en Windows: se prueba en Render (B-6). |
-| B-4 | Cuentas y sesiones: cuenta junto con la whitelist, cierre de sesión, vencimiento, límite de contraseñas e `id` en `/auth/yo/`. | Estudiante 1 | B-1 | ⏳ | | |
-| B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | ⏳ | | |
-| B-Q1 | Endpoint `rendir`: el servidor corrige el cuestionario, con pruebas. | Estudiante 3 | D-2 | ⏳ | | |
-| B-I2 | Endpoint `impulsos` y protección de los intentos, con pruebas (incluida la invariante del borrador). | Estudiante 4 | D-2 | ⏳ | | |
-| B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | ⏳ | | |
-| B-7 | README del backend con URL pública y variables. | Estudiante 1 | B-6 | ⏳ | | |
-| B-8 | Lectura de estudiantes para el profesor guía y resultado de la evaluación derivado de la nota, con pruebas. | Estudiante 4 | D-2 | ⏳ | | |
-| B-9 | Modelos para la estructura de talleres y los trabajos enviados a innovaciones. | Por asignar | D-2 | ⏳ | | |
+| B-1 | Configuración por variables de entorno y `.env.example`. | Estudiante 1 | D-3 | ✅ | `config-produccion` (PR #17) | |
+| B-2 | MySQL local y configuración para TiDB. | Estudiante 1 | D-1 | ⏳ | Issue #19 | |
+| B-3 | CORS, WhiteNoise, gunicorn y `/api/salud/`. | Estudiante 1 | B-1 | ✅ | `config-produccion` (PR #17) | Con pruebas en `tests_configuracion.py`. gunicorn no corre en Windows: se prueba en Render (B-6). |
+| B-4 | Cuentas y sesiones: cuenta junto con la whitelist, cierre de sesión, vencimiento, límite de contraseñas e `id` en `/auth/yo/`. | Estudiante 1 | B-1 | 🔄 | `cuentas-sesiones` · Issue #20 | |
+| B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | ⏳ | Issue #21 | |
+| B-Q1 | Endpoint `rendir`: el servidor corrige el cuestionario, con pruebas. | Estudiante 3 | D-2 | ⏳ | Issue #25 | |
+| B-I2 | Endpoint `impulsos` y protección de los intentos, con pruebas (incluida la invariante del borrador). | Estudiante 4 | D-2 | ⏳ | Issue #26 | |
+| B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | ⏳ | Issue #22 | |
+| B-7 | README del backend con URL pública y variables. | Estudiante 1 | B-6 | ⏳ | Issue #23 | |
+| B-8 | Lectura de estudiantes para el profesor guía y resultado de la evaluación derivado de la nota, con pruebas. | Estudiante 4 | D-2 | ⏳ | Issue #27 | |
+| B-9 | Modelos para la estructura de talleres y los trabajos enviados a innovaciones. | Por asignar | D-2 | ⏳ | Issue #28 | |
 
 ### Frontend (sección 6)
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| F-1 | Cliente de la API (`apiClient.ts`) y sus pruebas. | Estudiante 2 | B-3 | 🔄 | `reflexIA`: `feature/cambios-validacion` | Cliente hecho, sin commit. Falta `apiClient.test.ts`. |
-| F-2 | Login y sesión contra `/auth/token/` y `/auth/yo/`. | Estudiante 2 | F-1 | 🔄 | `reflexIA`: `feature/cambios-validacion` | Hecho y probado contra el backend local, sin commit. |
-| F-3 | Whitelist (`whitelistService`) contra `/usuarios/`, con eliminación definitiva (CAM-24). | Estudiante 2 | F-1, B-4 | ⏳ | | |
-| F-4 | Talleres y plazos contra `/talleres/`. | Estudiante 2 | F-1, B-5 | ⏳ | | |
-| F-5 | Cuestionario (`theoryQuizService`) contra la API. | Estudiante 3 | F-1, B-Q1 | ⏳ | | |
-| F-6 | Reflexiones e impulsos (`criticalIncidentService`). | Estudiante 4 | F-1, B-I2 | ⏳ | | |
-| F-7 | Revisión docente y notas (`reflectionService`, `studentEvaluationService`). | Estudiante 4 | F-6, B-8 | ⏳ | | |
-| F-8 | Innovaciones y panel de seguimiento; quitar `studentProgressService.sync()` y Firebase del proyecto. | Estudiante 4 | F-1, B-8, B-9 | ⏳ | | |
-| F-9 | Despliegue en Vercel (`vercel.json`, variables) y CORS de producción. | Estudiantes 2 y 1 | B-6, F-2 a F-8 | ⏳ | | |
+| F-1 | Cliente de la API (`apiClient.ts`) y sus pruebas. | Estudiante 2 | B-3 | 🔄 | `reflexIA`: `feature/cambios-validacion` · Issue reflexIA#40 | Cliente hecho, sin commit. Falta `apiClient.test.ts`. |
+| F-2 | Login y sesión contra `/auth/token/` y `/auth/yo/`. | Estudiante 2 | F-1 | 🔄 | `reflexIA`: `feature/cambios-validacion` · Issue reflexIA#41 | Hecho y probado contra el backend local, sin commit. |
+| F-3 | Whitelist (`whitelistService`) contra `/usuarios/`, con eliminación definitiva (CAM-24). | Estudiante 2 | F-1, B-4 | ⏳ | Issue reflexIA#42 | |
+| F-4 | Talleres y plazos contra `/talleres/`. | Estudiante 2 | F-1, B-5 | ⏳ | Issue reflexIA#43 | |
+| F-5 | Cuestionario (`theoryQuizService`) contra la API. | Estudiante 3 | F-1, B-Q1 | ⏳ | Issue reflexIA#44 | |
+| F-6 | Reflexiones e impulsos (`criticalIncidentService`). | Estudiante 4 | F-1, B-I2 | ⏳ | Issue reflexIA#45 | |
+| F-7 | Revisión docente y notas (`reflectionService`, `studentEvaluationService`). | Estudiante 4 | F-6, B-8 | ⏳ | Issue reflexIA#46 | |
+| F-8 | Innovaciones y panel de seguimiento; quitar `studentProgressService.sync()` y Firebase del proyecto. | Estudiante 4 | F-1, B-8, B-9 | ⏳ | Issue reflexIA#47 | |
+| F-9 | Despliegue en Vercel (`vercel.json`, variables) y CORS de producción. | Estudiantes 2 y 1 | B-6, F-2 a F-8 | ⏳ | Issue reflexIA#48 | |
 
 ### Pruebas (sección 8)
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| P-1 | Configurar Jest y React Testing Library y migrar las pruebas de Vitest (8.2). | Estudiante 2 | D-4 | ⏳ | | |
-| P-2 | Prueba de `LoginView`. | Estudiante 2 | P-1 | ⏳ | | |
-| P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | | |
-| P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ⏳ | | |
-| P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ⏳ | | |
-| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | ⏳ | | |
-| P-7 | `docs/pruebas.md` del frontend (catálogo completo). | Estudiante 2 (+ cada uno las suyas) | P-2 a P-5 | ⏳ | | |
+| P-1 | Configurar Jest y React Testing Library y migrar las pruebas de Vitest (8.2). | Estudiante 2 | D-4 | ⏳ | Issue reflexIA#49 | |
+| P-2 | Prueba de `LoginView`. | Estudiante 2 | P-1 | ⏳ | Issue reflexIA#50 | |
+| P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | Issue reflexIA#51 | |
+| P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ⏳ | Issue reflexIA#52 | |
+| P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ⏳ | Issue reflexIA#53 | |
+| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | ⏳ | Issue #24 | |
+| P-7 | `docs/pruebas.md` del frontend (catálogo completo). | Estudiante 2 (+ cada uno las suyas) | P-2 a P-5 | ⏳ | Issue reflexIA#54 | |
 
 ### Carga (sección 9)
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| C-1 | Carpeta `carga/`, entorno virtual y cuentas de carga (local y producción). | Estudiante 3 | B-3, B-6 | ⏳ | | |
-| C-2 | `locustfile.py` con los escenarios E0 a E4. | Estudiante 3 | C-1 | ⏳ | | |
-| C-3 | Matriz de escenarios en **local**, con CSV y HTML guardados. | Estudiante 3 | C-2 | ⏳ | | |
-| C-4 | Matriz de escenarios en **producción**, con cargas bajas. | Estudiante 3 | C-2, B-6 | ⏳ | | |
-| C-5 | `docs/pruebas-de-carga.md` con resultados y análisis. | Estudiante 3 | C-3, C-4 | ⏳ | | |
+| C-1 | Carpeta `carga/`, entorno virtual y cuentas de carga (local y producción). | Estudiante 3 | B-3, B-6 | ⏳ | Issue #29 | |
+| C-2 | `locustfile.py` con los escenarios E0 a E4. | Estudiante 3 | C-1 | ⏳ | Issue #30 | |
+| C-3 | Matriz de escenarios en **local**, con CSV y HTML guardados. | Estudiante 3 | C-2 | ⏳ | Issue #31 | |
+| C-4 | Matriz de escenarios en **producción**, con cargas bajas. | Estudiante 3 | C-2, B-6 | ⏳ | Issue #32 | |
+| C-5 | `docs/pruebas-de-carga.md` con resultados y análisis. | Estudiante 3 | C-3, C-4 | ⏳ | Issue #33 | |
 
 ### Cierre (secciones 7, 10 y 11)
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| X-1 | Checklist "funciona igual que en local" completo (sección 7). | Todos | F-9 | ⏳ | | |
-| X-2 | READMEs de ambos repos con las URLs públicas. | Estudiantes 1 y 2 | F-9 | ⏳ | | |
-| X-3 | Meta de 6 commits propios verificada (Estudiante 1). | Estudiante 1 | — | ⏳ | | |
-| X-4 | Meta de 6 commits propios verificada (Estudiante 2). | Estudiante 2 | — | ⏳ | | |
-| X-5 | Meta de 6 commits propios verificada (Estudiante 3). | Estudiante 3 | — | ⏳ | | |
-| X-6 | Meta de 6 commits propios verificada (Estudiante 4). | Estudiante 4 | — | ⏳ | | |
-| X-7 | Cada integrante ejecutó al menos una prueba de cada lado y un escenario de carga. | Todos | P-6, P-7, C-5 | ⏳ | | |
-| X-8 | Recorrido de demostración ensayado desde las URLs públicas (sección 11). | Todos | X-1 | ⏳ | | |
+| X-1 | Checklist "funciona igual que en local" completo (sección 7). | Todos | F-9 | ⏳ | Issue #34 | |
+| X-2 | READMEs de ambos repos con las URLs públicas. | Estudiantes 1 y 2 | F-9 | ⏳ | Issue #34 | |
+| X-3 | Meta de 6 commits propios verificada (Estudiante 1). | Estudiante 1 | — | ⏳ | Issue #34 | |
+| X-4 | Meta de 6 commits propios verificada (Estudiante 2). | Estudiante 2 | — | ⏳ | Issue #34 | |
+| X-5 | Meta de 6 commits propios verificada (Estudiante 3). | Estudiante 3 | — | ⏳ | Issue #34 | |
+| X-6 | Meta de 6 commits propios verificada (Estudiante 4). | Estudiante 4 | — | ⏳ | Issue #34 | |
+| X-7 | Cada integrante ejecutó al menos una prueba de cada lado y un escenario de carga. | Todos | P-6, P-7, C-5 | ⏳ | Issue #34 | |
+| X-8 | Recorrido de demostración ensayado desde las URLs públicas (sección 11). | Todos | X-1 | ⏳ | Issue #34 | |
 
 ---
 

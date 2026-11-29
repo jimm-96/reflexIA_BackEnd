@@ -1,9 +1,20 @@
+from django.contrib.auth import logout
 from rest_framework import filters, viewsets
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.authtoken.models import Token
+from rest_framework.authtoken.views import ObtainAuthToken
+from rest_framework.exceptions import ErrorDetail, NotFound, PermissionDenied, ValidationError
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .authentication import esta_vencido, vencimiento
+from .bloqueo_login import (
+    CuentaBloqueada,
+    limpiar_fallos,
+    mensaje_de_fallo,
+    registrar_fallo,
+    segundos_de_bloqueo,
+)
 from .models import (
     Evaluacion,
     Innovacion,
@@ -118,6 +129,10 @@ class UsuarioActualView(APIView):
     Equivale a `verifyUserAccess` del frontend: confirma que el correo de
     la sesión está activo en la whitelist y devuelve su rol, para que el
     frontend sepa a qué panel redirigir.
+
+    `id` es el de `UsuarioAutorizado` (no el de la cuenta de Django): es el
+    que el frontend envía como `estudiante` al crear una reflexión o un
+    intento. Un superusuario sin whitelist recibe `null`.
     """
 
     permission_classes = [EstaEnWhitelist]
@@ -125,11 +140,79 @@ class UsuarioActualView(APIView):
     def get(self, request):
         usuario = obtener_usuario_reflexia(request)
         return Response({
+            'id': usuario.id if usuario else None,
             'correo': usuario.correo if usuario else request.user.email,
             'nombre': usuario.nombre if usuario else request.user.get_full_name(),
             'rol': usuario.rol if usuario else None,
             'es_superusuario': es_superusuario(request),
         })
+
+
+class IniciarSesionView(ObtainAuthToken):
+    """
+    POST /api/auth/token/: recibe `username` y `password` y entrega el token.
+
+    Igual que la vista de DRF, pero si el token guardado ya venció
+    (authentication.py), lo reemplaza por uno nuevo: sin esto, el login
+    entregaría un token que la API rechaza de inmediato. La respuesta
+    incluye `vence`, la fecha y hora en que hay que volver a entrar.
+
+    Tras LOGIN_INTENTOS_MAXIMOS contraseñas incorrectas, el correo queda
+    bloqueado LOGIN_BLOQUEO_MINUTOS (bloqueo_login.py). Cada fallo avisa
+    cuántos intentos quedan.
+    """
+
+    def post(self, request, *args, **kwargs):
+        correo = request.data.get('username', '') if hasattr(request.data, 'get') else ''
+
+        segundos = segundos_de_bloqueo(correo)
+        if segundos:
+            raise CuentaBloqueada(segundos)
+
+        serializer = self.get_serializer(data=request.data)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except ValidationError as error:
+            # Solo cuenta como intento una contraseña incorrecta, no un
+            # formulario incompleto (por ejemplo, sin contraseña).
+            generales = error.detail.get('non_field_errors', []) if isinstance(error.detail, dict) else []
+            if not any(getattr(e, 'code', None) == 'authorization' for e in generales):
+                raise
+            restantes = registrar_fallo(correo)
+            if restantes == 0:
+                raise CuentaBloqueada(segundos_de_bloqueo(correo))
+            raise ValidationError(
+                {'non_field_errors': [ErrorDetail(mensaje_de_fallo(restantes), code='intentos_restantes')]}
+            )
+
+        usuario = serializer.validated_data['user']
+        limpiar_fallos(correo)
+
+        token, _ = Token.objects.get_or_create(user=usuario)
+        if esta_vencido(token):
+            token.delete()
+            token = Token.objects.create(user=usuario)
+
+        return Response({'token': token.key, 'vence': vencimiento(token)})
+
+
+class CerrarSesionView(APIView):
+    """
+    POST /api/auth/salir/: cierra la sesión borrando el token.
+
+    DRF entrega un solo token por cuenta, así que se cierra la sesión en
+    todos los equipos donde se haya iniciado. El próximo login entrega un
+    token nuevo. También cierra la sesión de Django de la API navegable.
+
+    Basta con haber iniciado sesión: un correo revocado también puede salir.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        Token.objects.filter(user=request.user).delete()
+        logout(request)
+        return Response({'mensaje': 'Sesión cerrada.'})
 
 
 class RutaNoEncontradaView(APIView):
