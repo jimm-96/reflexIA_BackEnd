@@ -102,6 +102,8 @@ python -c "from django.core.management.utils import get_random_secret_key as k; 
 ### 5. Crear la base de datos MySQL
 La base del proyecto es **MySQL 8.4**. Se prepara una sola vez por computador:
 
+> **Si ya tenías un `.env` de antes**, cópiale el bloque `# ── Base de datos ──` de `.env.example` (las líneas `DB_*`) y completa `DB_PASSWORD` con la clave del punto 3. Si no vas a instalar MySQL, basta con agregar `DB_ENGINE=sqlite`.
+
 1. Instalar **MySQL Community Server 8.4 LTS** (en Windows, el instalador MSI de dev.mysql.com). En el configurador: *Development Computer*, puerto `3306`, servicio de Windows `MySQL84`, y una contraseña para `root`. No uses XAMPP: trae MariaDB 10.4, que Django 6.1 no acepta.
 2. Abrir la consola como `root`:
    * **PowerShell:** `& "C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe" -u root -p`
