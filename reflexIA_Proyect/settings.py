@@ -271,6 +271,10 @@ TOKEN_HORAS = config('TOKEN_HORAS', default=2, cast=int)
 LOGIN_INTENTOS_MAXIMOS = config('LOGIN_INTENTOS_MAXIMOS', default=5, cast=int)
 LOGIN_BLOQUEO_MINUTOS = config('LOGIN_BLOQUEO_MINUTOS', default=6, cast=int)
 
+# A dónde va quien entra por /api-auth/login/ sin un "?next=". El valor por
+# defecto de Django, /accounts/profile/, no existe en este proyecto.
+LOGIN_REDIRECT_URL = '/api/'
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'reflexIA_App.authentication.TokenConVencimiento',

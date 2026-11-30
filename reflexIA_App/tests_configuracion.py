@@ -3,6 +3,7 @@ Pruebas de la configuración para integrar y desplegar (tareas B-3, B-6 y B-7).
 
 - GET /api/salud/: la única ruta pública de la API, para Render y Locust.
 - GET /: la raíz presenta el servicio, sin pedir sesión.
+- Login de la API navegable: sin "?next=" manda a /api/.
 - CORS: solo el frontend permitido puede llamar a la API desde el navegador.
 - HTTPS en producción: redirección y HSTS, salvo en /api/salud/.
 - Backend de TiDB: las migraciones no ponen valor por defecto en columnas JSON.
@@ -11,6 +12,7 @@ Los orígenes se fijan con override_settings, para que las pruebas no
 dependan de lo que cada integrante tenga en su .env.
 """
 
+from django.contrib.auth import get_user_model
 from django.db import connection, models
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
@@ -71,6 +73,25 @@ class InicioTests(TestCase):
 
         self.assertEqual(response.status_code, 405)
         self.assertEqual(response.json()['error'], 'metodo_no_permitido')
+
+
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class LoginNavegableTests(TestCase):
+    """Login de /api-auth/login/ (API navegable): a dónde manda al entrar."""
+
+    def setUp(self):
+        get_user_model().objects.create_user(username='cuenta@ucen.cl', password='clave-segura-123')
+        self.datos = {'username': 'cuenta@ucen.cl', 'password': 'clave-segura-123'}
+
+    def test_sin_next_manda_a_la_api(self):
+        response = self.client.post('/api-auth/login/', self.datos)
+
+        self.assertRedirects(response, '/api/', fetch_redirect_response=False)
+
+    def test_con_next_manda_a_esa_ruta(self):
+        response = self.client.post('/api-auth/login/?next=/api/talleres/', self.datos)
+
+        self.assertRedirects(response, '/api/talleres/', fetch_redirect_response=False)
 
 
 @override_settings(CORS_ALLOWED_ORIGINS=[FRONTEND])

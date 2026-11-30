@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **176 pruebas en 8 archivos, todas pasan.**
+Al cierre de este documento: **178 pruebas en 8 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -44,12 +44,12 @@ Al cierre de este documento: **176 pruebas en 8 archivos, todas pasan.**
 | [`tests_permisos.py`](#tests_permisospy-autenticación-y-permisos-por-rol) | Autenticación y permisos por rol | 37 | etapa 9 y B-8 |
 | [`tests_cuentas.py`](#tests_cuentaspy-cuentas-y-sesiones) | Cuentas y sesiones | 28 | B-4 |
 | [`tests_errores.py`](#tests_errorespy-formato-uniforme-de-errores) | Formato uniforme de errores | 20 | etapa 10 |
-| [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (raíz, salud, CORS, HTTPS y backend de TiDB) | 15 | B-3, B-6 y B-7 |
+| [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (raíz, salud, login de la API navegable, CORS, HTTPS y backend de TiDB) | 17 | B-3, B-6 y B-7 |
 | [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 8 | B-5 |
 | [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso y protección de los intentos | 17 | B-I2 |
 | [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 13 | B-10 |
-| **Total** | 35 unitarias y 141 de integración | **176** | |
+| **Total** | 35 unitarias y 143 de integración | **178** | |
 
 ---
 
@@ -290,7 +290,7 @@ Errores que no son de validación. Comando: `python manage.py test reflexIA_App.
 
 ## `tests_configuracion.py`: Configuración para integrar y desplegar
 
-Ruta de salud, raíz pública, CORS para el frontend, HTTPS en producción y backend de TiDB. **15 pruebas.** Tareas: B-3, B-6 y B-7.
+Ruta de salud, raíz pública, login de la API navegable, CORS para el frontend, HTTPS en producción y backend de TiDB. **17 pruebas.** Tareas: B-3, B-6 y B-7.
 
 ```bash
 python manage.py test reflexIA_App.tests_configuracion
@@ -315,6 +315,15 @@ python manage.py test reflexIA_App.tests_configuracion
 |---|---|---|
 | `test_responde_200_sin_sesion_y_dice_donde_esta_la_api` | Integración | Responde 200 sin sesión, con el nombre del servicio y las rutas de la API, la salud y el admin. |
 | `test_solo_acepta_get` | Integración | Solo acepta `GET`. |
+
+### `LoginNavegableTests`
+
+Login de `/api-auth/login/` (API navegable). Comando: `python manage.py test reflexIA_App.tests_configuracion.LoginNavegableTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_sin_next_manda_a_la_api` | Integración | Sin `?next=`, después de entrar redirige a `/api/` (y no a `/accounts/profile/`, que no existe). |
+| `test_con_next_manda_a_esa_ruta` | Integración | Con `?next=`, redirige a esa ruta. |
 
 ### `CorsTests`
 
