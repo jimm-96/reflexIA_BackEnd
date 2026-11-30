@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -148,6 +149,48 @@ class RetroalimentacionApiTests(EtapasSeisYSieteTestCase):
         self.reflexion.delete()
 
         self.assertFalse(Retroalimentacion.objects.filter(pk=retroalimentacion.pk).exists())
+
+
+class RetroalimentacionModeloTests(EtapasSeisYSieteTestCase):
+    """Campos del impulso completo (tarea B-I2)."""
+
+    def crear(self, **datos):
+        return Retroalimentacion.objects.create(
+            reflexion=self.reflexion, propuesta_ia='Comentario general', **datos,
+        )
+
+    def test_los_campos_del_impulso_son_opcionales(self):
+        retroalimentacion = self.crear()
+
+        retroalimentacion.full_clean()
+        self.assertEqual(retroalimentacion.detalle_ia, {})
+        self.assertEqual(retroalimentacion.revision_docente, {})
+        self.assertEqual(retroalimentacion.relato, {})
+        self.assertIsNone(retroalimentacion.numero_intento)
+        self.assertIsNotNone(retroalimentacion.fecha)
+
+    def test_guarda_el_impulso_completo(self):
+        detalle = {'pistas': [{'paso': 'context', 'mensaje': '¿Qué sabían antes?'}]}
+        creada = self.crear(detalle_ia=detalle, relato={'contexto': 'Aula'}, numero_intento=1)
+
+        creada.refresh_from_db()
+
+        self.assertEqual(creada.detalle_ia, detalle)
+        self.assertEqual(creada.relato, {'contexto': 'Aula'})
+        self.assertEqual(creada.numero_intento, 1)
+
+    def test_no_repite_el_numero_de_intento_en_una_reflexion(self):
+        self.crear(numero_intento=1)
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.crear(numero_intento=1)
+
+    def test_rechaza_un_numero_de_intento_fuera_de_rango(self):
+        for numero in (0, 4):
+            with self.subTest(numero=numero), self.assertRaises(ValidationError):
+                Retroalimentacion(
+                    reflexion=self.reflexion, propuesta_ia='x', numero_intento=numero,
+                ).full_clean()
 
 
 class EvaluacionApiTests(EtapasSeisYSieteTestCase):
