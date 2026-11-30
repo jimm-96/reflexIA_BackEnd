@@ -1,0 +1,54 @@
+[
+  {
+    "model": "reflexIA_App.taller",
+    "pk": 1,
+    "fields": {
+      "numero": 1,
+      "titulo": "Identificación del incidente crítico",
+      "objetivo": "Provisional: describir el escenario donde ocurrió el evento significativo, caracterizando el entorno educativo y las condiciones previas.",
+      "actividad": "Provisional: contexto e inicio del incidente (alumnos, infraestructura y conocimientos previos).",
+      "producto": "Ficha del incidente crítico con todos sus elementos.",
+      "fecha_limite": null,
+      "intentos_maximos": 3
+    }
+  },
+  {
+    "model": "reflexIA_App.taller",
+    "pk": 2,
+    "fields": {
+      "numero": 2,
+      "titulo": "Del aula a la transformación profesional",
+      "objetivo": "Provisional: relatar los acontecimientos objetivos sin juicios prematuros, identificando a los actores y sus roles e influencias.",
+      "actividad": "Provisional: descripción del hecho y actores (cronología y personas involucradas).",
+      "producto": "Matriz de análisis de contradicciones.",
+      "fecha_limite": null,
+      "intentos_maximos": 3
+    }
+  },
+  {
+    "model": "reflexIA_App.taller",
+    "pk": 3,
+    "fields": {
+      "numero": 3,
+      "titulo": "Confrontación teórica",
+      "objetivo": "Provisional: analizar el fondo pedagógico del incidente conectándolo con conceptos teóricos de la reflexión profesional.",
+      "actividad": "Provisional: relevancia pedagógica y dilema (fundamentación con Schön y literatura).",
+      "producto": "Provisional: por definir según los documentos de la profesora.",
+      "fecha_limite": null,
+      "intentos_maximos": 3
+    }
+  },
+  {
+    "model": "reflexIA_App.taller",
+    "pk": 4,
+    "fields": {
+      "numero": 4,
+      "titulo": "Transformación de la práctica e innovación pedagógica",
+      "objetivo": "Provisional: diseñar una alternativa de intervención transformadora que responda al dilema detectado en la práctica.",
+      "actividad": "Provisional: propuesta de innovación y cambio (actuación mejorada y transformación).",
+      "producto": "Provisional: por definir según los documentos de la profesora.",
+      "fecha_limite": null,
+      "intentos_maximos": 3
+    }
+  }
+]

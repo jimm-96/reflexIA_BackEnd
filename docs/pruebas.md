@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **118 pruebas en 5 archivos, todas pasan.**
+Al cierre de este documento: **125 pruebas en 6 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -46,7 +46,8 @@ Al cierre de este documento: **118 pruebas en 5 archivos, todas pasan.**
 | [`tests_errores.py`](#tests_errorespy-formato-uniforme-de-errores) | Formato uniforme de errores | 20 | etapa 10 |
 | [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (salud y CORS) | 8 | B-3 |
 | [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 31 | etapas 6 a 8 y DEC-15 |
-| **Total** | 20 unitarias y 98 de integración | **118** | |
+| [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 7 | B-5 |
+| **Total** | 27 unitarias y 98 de integración | **125** | |
 
 ---
 
@@ -417,6 +418,42 @@ Panel de administración de intentos. Comando: `python manage.py test reflexIA_A
 | Prueba | Tipo | Qué verifica |
 |---|---|---|
 | `test_admin_muestra_numero_estado_y_nota_maxima` | Unitaria | La lista muestra el número, el estado y la nota máxima. |
+
+## `tests_datos_iniciales.py`: Datos iniciales
+
+Los fixtures de `fixtures/` cargan en una base vacía y respetan las reglas de los modelos. Revisan la estructura, no los textos, así que siguen sirviendo cuando lleguen los textos definitivos de la profesora. **7 pruebas.** Tarea: B-5.
+
+```bash
+python manage.py test reflexIA_App.tests_datos_iniciales
+```
+
+### `LoaddataTests`
+
+Comando: `python manage.py test reflexIA_App.tests_datos_iniciales.LoaddataTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_carga_los_fixtures_en_una_base_vacia` | Unitaria | `loaddata talleres preguntas innovaciones` funciona en una base vacía: 4 talleres, 30 preguntas y 5 innovaciones. |
+
+### `TalleresFixtureTests`
+
+`fixtures/talleres.json`. Comando: `python manage.py test reflexIA_App.tests_datos_iniciales.TalleresFixtureTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_trae_los_cuatro_talleres_con_los_titulos_oficiales` | Unitaria | Trae los talleres 1 a 4 con los títulos de CAM-12. |
+| `test_cada_taller_es_valido_y_tiene_sus_textos` | Unitaria | Cada taller pasa `full_clean()` y tiene objetivo, actividad y producto. |
+| `test_sin_plazo_y_con_los_intentos_por_defecto` | Unitaria | Sin fecha límite (la fija el docente) y con 3 intentos. |
+
+### `PreguntasFixtureTests`
+
+`fixtures/preguntas.json`. Comando: `python manage.py test reflexIA_App.tests_datos_iniciales.PreguntasFixtureTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_trae_las_treinta_preguntas_activas` | Unitaria | Trae 30 preguntas, todas activas, y 120 alternativas. |
+| `test_cada_pregunta_tiene_cuatro_alternativas_y_una_sola_correcta` | Unitaria | Cada pregunta tiene 4 alternativas y exactamente una correcta. |
+| `test_cada_pregunta_y_alternativa_es_valida` | Unitaria | Cada pregunta y alternativa pasa `full_clean()`. |
 
 ---
 

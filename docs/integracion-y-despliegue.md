@@ -177,10 +177,10 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
 | B-1 | Configuración por variables de entorno y `.env.example`. | Estudiante 1 | D-3 | ✅ | `config-produccion` (PR #17) | |
-| B-2 | MySQL local y configuración para TiDB. | Estudiante 1 | D-1 | 🔄 | `mysql` · Issue #19 | `DB_ENGINE`: `mysql`, `tidb` o `sqlite`. |
+| B-2 | MySQL local y configuración para TiDB. | Estudiante 1 | D-1 | ✅ | `mysql` (PR #36) · Issue #19 | `DB_ENGINE`: `mysql`, `tidb` o `sqlite`. |
 | B-3 | CORS, WhiteNoise, gunicorn y `/api/salud/`. | Estudiante 1 | B-1 | ✅ | `config-produccion` (PR #17) | Con pruebas en `tests_configuracion.py`. gunicorn no corre en Windows: se prueba en Render (B-6). |
-| B-4 | Cuentas y sesiones: cuenta junto con la whitelist, cierre de sesión, vencimiento, límite de contraseñas e `id` en `/auth/yo/`. | Estudiante 1 | B-1 | 🔄 | `cuentas-sesiones` · Issue #20 | |
-| B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | ⏳ | Issue #21 | |
+| B-4 | Cuentas y sesiones: cuenta junto con la whitelist, cierre de sesión, vencimiento, límite de contraseñas e `id` en `/auth/yo/`. | Estudiante 1 | B-1 | ✅ | `cuentas-sesiones` (PR #35) · Issue #20 | |
+| B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | 🔄 | `datos-iniciales` · Issue #21 | Fixtures cargados con pruebas en `tests_datos_iniciales.py`. Textos de los talleres provisionales hasta los documentos de la profesora; las explicaciones de las preguntas se agregan con B-Q1. |
 | B-Q1 | Endpoint `rendir`: el servidor corrige el cuestionario, con pruebas. | Estudiante 3 | D-2 | ⏳ | Issue #25 | |
 | B-I2 | Endpoint `impulsos` y protección de los intentos, con pruebas (incluida la invariante del borrador). | Estudiante 4 | D-2 | ⏳ | Issue #26 | |
 | B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | ⏳ | Issue #22 | |
@@ -211,7 +211,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | Issue reflexIA#51 | |
 | P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ⏳ | Issue reflexIA#52 | |
 | P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ⏳ | Issue reflexIA#53 | |
-| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 118 pruebas actuales (incluidas las de B-4). Faltan las de B-Q1, B-I2 y B-8, que agrega cada responsable. |
+| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 125 pruebas actuales (incluidas las de B-4 y B-5). Faltan las de B-Q1, B-I2 y B-8, que agrega cada responsable. |
 | P-7 | `docs/pruebas.md` del frontend (catálogo completo). | Estudiante 2 (+ cada uno las suyas) | P-2 a P-5 | ⏳ | Issue reflexIA#54 | |
 
 ### Carga (sección 9)
@@ -428,7 +428,7 @@ La misma clave va en `DB_PASSWORD` del `.env`. Si no coinciden, Django responde 
 
 **TiDB.** En el panel del cluster, botón **Connect**: copiar host, puerto (`4000`) y usuario (`xxxx.root`), y generar la contraseña (se muestra **una sola vez**). En el *SQL Editor*: `CREATE DATABASE reflexia COLLATE utf8mb4_0900_ai_ci;` (**Run** ejecuta solo la instrucción donde está el cursor; `Shift + Ctrl + Enter`, todas). En producción esos datos van en las variables de Render, con `DB_ENGINE=tidb` y `DB_SSL=True`. No apunten el `.env` local a TiDB para desarrollar: las pruebas tardan minutos y se usaría la base de producción.
 
-Después: `python manage.py migrate` y `python manage.py test`. Con MySQL local pasan las 118 pruebas en unos segundos.
+Después: `python manage.py migrate` y `python manage.py test`. Con MySQL local pasan todas las pruebas en unos segundos.
 
 ### B-3. CORS, archivos estáticos, servidor de producción y ruta de salud
 
@@ -514,6 +514,10 @@ La **whitelist** no va en un fixture: los correos reales no deben quedar en un r
 ```bash
 python manage.py loaddata talleres preguntas innovaciones
 ```
+
+**Estado (29-11-2026).** Los dos fixtures están en `reflexIA_App/fixtures/`, con pruebas en `tests_datos_iniciales.py`:
+- `talleres.json`: títulos de CAM-12 y productos de CAM-15 (talleres 1 y 2). Objetivo, actividad y el producto de los talleres 3 y 4 salen del texto del frontend y empiezan con "Provisional:". Sin fecha límite y con 3 intentos. Cuando lleguen los documentos de la profesora, basta con cambiar los textos del JSON.
+- `preguntas.json`: las 30 preguntas de ejemplo de `QUESTION_BANK`, con sus alternativas y la correcta, **sin la explicación**: el campo `explicacion` lo crea B-Q1, y quien lo cree agrega las explicaciones al fixture (también están en `QUESTION_BANK`).
 
 ### B-Q1. El servidor corrige el cuestionario (Estudiante 3)
 
@@ -720,7 +724,7 @@ El objetivo es un conjunto **documentado** en ambos lados, que cualquiera del eq
 
 ### 8.1 Backend (Django `TestCase`)
 
-Hay 118 pruebas en 5 archivos (`tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py` y `tests_cuentas.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1, B-I2 y B-8.
+Hay 125 pruebas en 6 archivos (`tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1, B-I2 y B-8.
 
 ```bash
 python manage.py test                                     # todas
