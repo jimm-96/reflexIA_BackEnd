@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import sys
 from pathlib import Path
 
 from decouple import Csv, config
@@ -49,6 +50,28 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 # Fuera del modo depuración, las cookies de sesión y CSRF solo viajan por HTTPS.
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+
+# HTTPS en producción (tarea B-6, avisos W008 y W004 de check --deploy).
+# Fuera del modo depuración, una petición por HTTP se redirige a HTTPS. Se
+# exceptúa /api/salud/: el Health Check de Render la llama por dentro, sin
+# HTTPS, y una redirección podría marcar el servicio como caído.
+# Al correr las pruebas no se activa sola (el cliente de pruebas usa HTTP y
+# todo respondería 301 si el .env no tiene DJANGO_DEBUG=True); HttpsTests,
+# en tests_configuracion.py, la enciende para probarla.
+EN_PRUEBAS = sys.argv[1:2] == ['test']
+SECURE_SSL_REDIRECT = config(
+    'DJANGO_SECURE_SSL_REDIRECT', default=not DEBUG and not EN_PRUEBAS, cast=bool
+)
+SECURE_REDIRECT_EXEMPT = [r'^api/salud/$']
+# HSTS: el navegador recuerda por estos segundos que el sitio solo usa
+# HTTPS. Una hora para empezar: si algo falla, lo olvida pronto. 0 lo apaga.
+SECURE_HSTS_SECONDS = config(
+    'DJANGO_SECURE_HSTS_SECONDS', default=0 if DEBUG else 3600, cast=int
+)
+# Avisos de HSTS que no aplican: el dominio (onrender.com) no es nuestro,
+# así que no podemos exigir HTTPS a sus otros subdominios (W005) ni
+# inscribirlo en la lista de precarga de los navegadores (W021).
+SILENCED_SYSTEM_CHECKS = ['security.W005', 'security.W021']
 
 # CORS (tarea B-3): solo estos orígenes pueden llamar a la API desde el
 # navegador. En local, el frontend de Vite; en producción, el de Vercel.
@@ -263,9 +286,14 @@ REST_FRAMEWORK = {
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+#
+# La API no envía correos. En local, si Django llegara a enviar uno, se
+# muestra en la consola. En producción no se configura (aviso mail.E001 de
+# check --deploy): habría que agregar un servidor SMTP si algún día se usa.
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+if DEBUG:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        },
+    }
