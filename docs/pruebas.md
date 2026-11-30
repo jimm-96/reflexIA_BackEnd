@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **134 pruebas en 6 archivos, todas pasan.**
+Al cierre de este documento: **155 pruebas en 7 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -45,9 +45,10 @@ Al cierre de este documento: **134 pruebas en 6 archivos, todas pasan.**
 | [`tests_cuentas.py`](#tests_cuentaspy-cuentas-y-sesiones) | Cuentas y sesiones | 28 | B-4 |
 | [`tests_errores.py`](#tests_errorespy-formato-uniforme-de-errores) | Formato uniforme de errores | 20 | etapa 10 |
 | [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (salud y CORS) | 8 | B-3 |
-| [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 34 | etapas 6 a 8, DEC-15 y B-8 |
+| [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 7 | B-5 |
-| **Total** | 28 unitarias y 106 de integración | **134** | |
+| [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso y protección de los intentos | 17 | B-I2 |
+| **Total** | 32 unitarias y 123 de integración | **155** | |
 
 ---
 
@@ -318,7 +319,7 @@ CORS (`django-cors-headers`). Comando: `python manage.py test reflexIA_App.tests
 
 ## `tests.py`: Datos y validaciones
 
-Modelos, API y panel de administración de cada recurso. Usan un superusuario porque prueban datos y no permisos (los permisos están en `tests_permisos.py`). **34 pruebas.** Tarea: etapas 6 a 8, DEC-15 y B-8.
+Modelos, API y panel de administración de cada recurso. Usan un superusuario porque prueban datos y no permisos (los permisos están en `tests_permisos.py`). **38 pruebas.** Tarea: etapas 6 a 8, DEC-15, B-8 y B-I2.
 
 ```bash
 python manage.py test reflexIA_App.tests
@@ -333,6 +334,17 @@ python manage.py test reflexIA_App.tests
 | `test_crud_y_relaciones_de_lectura` | Integración | Crear, listar, ver, modificar y eliminar; la respuesta incluye el correo del estudiante y el número del taller. |
 | `test_rechaza_reflexion_inexistente_estado_invalido_y_propuesta_ausente` | Integración | Rechaza una reflexión inexistente, un estado inválido y la falta de propuesta de la IA. |
 | `test_eliminar_reflexion_elimina_su_retroalimentacion` | Unitaria | Eliminar la reflexión elimina su retroalimentación. |
+
+### `RetroalimentacionModeloTests`
+
+Campos del impulso completo (B-I2). Comando: `python manage.py test reflexIA_App.tests.RetroalimentacionModeloTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_los_campos_del_impulso_son_opcionales` | Unitaria | Una retroalimentación sin impulso sigue siendo válida. |
+| `test_guarda_el_impulso_completo` | Unitaria | Guarda el detalle, el relato y el número de intento. |
+| `test_no_repite_el_numero_de_intento_en_una_reflexion` | Unitaria | No hay dos impulsos con el mismo intento en una reflexión. |
+| `test_rechaza_un_numero_de_intento_fuera_de_rango` | Unitaria | El intento va de 1 a 3. |
 
 ### `EvaluacionApiTests`
 
@@ -473,6 +485,54 @@ Comando: `python manage.py test reflexIA_App.tests_datos_iniciales.LoaddataTests
 
 ---
 
+## `tests_impulsos.py`: El Impulso y protección de intentos
+
+`POST /api/reflexiones/<id>/impulsos/` y las reglas que impiden saltarse el límite de intentos. **17 pruebas.** Tarea: B-I2.
+
+```bash
+python manage.py test reflexIA_App.tests_impulsos
+```
+
+### `ImpulsoDescuentoTests`
+
+Descuento y límite. Comando: `python manage.py test reflexIA_App.tests_impulsos.ImpulsoDescuentoTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_pedir_un_impulso_lo_guarda_y_descuenta_un_intento` | Integración | Guarda el impulso y suma un intento. |
+| `test_guarda_una_copia_del_relato` | Integración | El relato guardado no cambia si después se edita la reflexión. |
+| `test_rechaza_pedir_mas_impulsos_que_el_limite_del_taller` | Integración | Al llegar al límite responde 400 y no descuenta. |
+| `test_guardar_un_borrador_nunca_descuenta_intentos` | Integración | Invariante de HU-03. |
+| `test_un_impulso_mal_formado_no_descuenta` | Integración | Un formato inválido responde 400 sin gastar intentos. |
+
+### `ImpulsoPermisosTests`
+
+Quién pide y qué se ve. Comando: `python manage.py test reflexIA_App.tests_impulsos.ImpulsoPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_otro_estudiante_recibe_404` | Integración | No se pide sobre la reflexión de otro. |
+| `test_profesor_y_administrador_no_piden_impulsos` | Integración | Reciben 403. |
+| `test_el_estudiante_no_recibe_la_nota_sugerida_ni_la_rubrica` | Integración | Solo el profesor las ve. |
+| `test_el_estudiante_ve_la_revision_solo_cuando_esta_validada` | Integración | Un borrador de revisión no se muestra. |
+| `test_el_profesor_no_modifica_la_propuesta_original` | Integración | La propuesta de la IA queda para auditar. |
+
+### `ProteccionDeIntentosTests`
+
+Formas de saltarse el límite. Comando: `python manage.py test reflexIA_App.tests_impulsos.ProteccionDeIntentosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_el_estudiante_no_reinicia_sus_intentos` | Integración | Enviar `intentos_usados` se ignora al editar. |
+| `test_una_reflexion_nueva_no_trae_intentos_usados` | Integración | También se ignora al crear. |
+| `test_el_estudiante_no_elimina_reflexiones` | Integración | Responde 403. |
+| `test_el_estudiante_envia_su_borrador` | Integración | Puede pasar de `draft` a `submitted`. |
+| `test_el_estudiante_no_hace_otros_cambios_de_estado` | Integración | Los demás cambios responden 400. |
+| `test_una_reflexion_nueva_parte_como_borrador` | Integración | No puede nacer enviada ni revisada. |
+| `test_el_estudiante_no_cambia_el_taller` | Integración | No puede liberar un taller para reiniciar intentos. |
+
+---
+
 ## Pendientes
 
 Pruebas que se agregan con las tareas que faltan. Al terminar cada una, su responsable agrega aquí su sección y actualiza el total y el resumen.
@@ -480,7 +540,6 @@ Pruebas que se agregan con las tareas que faltan. Al terminar cada una, su respo
 | Tarea | Qué deben probar | Responsable |
 |---|---|---|
 | B-Q1 | `POST /api/intentos-cuestionario/rendir/`: el servidor corrige las respuestas, calcula la nota con el tope del bloque, numera el intento y rechaza un envío tras aprobar o tras 9 intentos. | Estudiante 3 |
-| B-I2 | Pedir un impulso descuenta un intento y guardar un borrador no; rechaza un impulso sin intentos disponibles. | Estudiante 4 |
 
 ---
 
