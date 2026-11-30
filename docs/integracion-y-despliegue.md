@@ -121,7 +121,7 @@ Salen de `reflexIA/docs/especificacion/11-cambios-validacion-prototipo.md`. Conv
 | Cambio | Choque con el backend actual | Estado |
 |---|---|---|
 | Cada taller tiene sus propios pasos; el Taller 1 es una "Ficha del incidente" de 5 preguntas (CAM-14) | `Reflexion` tiene cuatro textos fijos. Hace falta guardar las respuestas por pregunta (por ejemplo, un campo JSON). | Confirmado para el Taller 1 |
-| Títulos oficiales de los talleres (CAM-12) | Difieren de los de la etapa 2. Usar los nuevos en B-5. | Confirmar con los documentos |
+| Títulos oficiales de los talleres (CAM-12) | Difieren de los de la etapa 2. Usar los nuevos en B-5. | Resuelto: se usan los de los documentos "Taller 1" a "Taller 4", no los de CAM-12 |
 | El profesor guía habilita a un estudiante bloqueado (CAM-23) | No está modelado, y `numero_intento` llega como máximo a 9. | Falta decidir cómo (duda D-02) |
 | Intentos por bloques también en los talleres (CAM-17) | `intentos_maximos` e `intentos_usados` llegan como máximo a 3. | Falta decidir (conflicto C-02) |
 
@@ -182,7 +182,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | B-2 | MySQL local y configuración para TiDB. | Estudiante 1 | D-1 | ✅ | `mysql` (PR #36) · Issue #19 | `DB_ENGINE`: `mysql`, `tidb` o `sqlite`. |
 | B-3 | CORS, WhiteNoise, gunicorn y `/api/salud/`. | Estudiante 1 | B-1 | ✅ | `config-produccion` (PR #17) | Con pruebas en `tests_configuracion.py`. gunicorn no corre en Windows: se prueba en Render (B-6). |
 | B-4 | Cuentas y sesiones: cuenta junto con la whitelist, cierre de sesión, vencimiento, límite de contraseñas e `id` en `/auth/yo/`. | Estudiante 1 | B-1 | ✅ | `cuentas-sesiones` (PR #35) · Issue #20 | |
-| B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | 🔄 | `datos-iniciales` (PR #39) · Issue #21 | Fixtures cargados con pruebas en `tests_datos_iniciales.py`, también en producción (B-6). Falta la whitelist de producción, que se carga en `/admin/` cuando estén los correos. Textos de los talleres provisionales hasta los documentos de la profesora; las explicaciones de las preguntas se agregan con B-Q1. |
+| B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | 🔄 | `datos-iniciales` (PR #39) · Issue #21 | Fixtures cargados con pruebas en `tests_datos_iniciales.py`, también en producción (B-6). Textos de los talleres según los documentos de la profesora (`textos-talleres`). Las preguntas reales se cargan fuera del repositorio (`datos_privados/`). Falta la whitelist de producción, que se carga en `/admin/` cuando estén los correos; las explicaciones de las preguntas se agregan con B-Q1. |
 | B-Q1 | Endpoint `rendir`: el servidor corrige el cuestionario, con pruebas. | Estudiante 3 | D-2 | ⏳ | Issue #25 | |
 | B-I2 | Endpoint `impulsos` y protección de los intentos, con pruebas (incluida la invariante del borrador). | Estudiante 4 | D-2 | ✅ | `impulsos` (PR #41) · Issue #26 | Guarda el impulso completo (cambio anotado en #26). Hecho, con pruebas. |
 | B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | 👀 | `despliegue-render` (PR #42) · Issue #22 | Publicado en `https://reflexia-backend.onrender.com` con TiDB: HTTPS y HSTS, superusuario y datos iniciales cargados. Backend `reflexIA_Proyect.tidb` para la migración 0011. Con pruebas en `tests_configuracion.py`. |
@@ -214,7 +214,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | Issue reflexIA#51 | |
 | P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ⏳ | Issue reflexIA#52 | |
 | P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ⏳ | Issue reflexIA#53 | |
-| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 173 pruebas actuales (incluidas las de B-4, B-5, B-6, B-8, B-I2 y B-10). Faltan las de B-Q1, que agrega cada responsable. |
+| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 174 pruebas actuales (incluidas las de B-4, B-5, B-6, B-8, B-I2 y B-10). Faltan las de B-Q1, que agrega cada responsable. |
 | P-7 | `docs/pruebas.md` del frontend (catálogo completo). | Estudiante 2 (+ cada uno las suyas) | P-2 a P-5 | ⏳ | Issue reflexIA#54 | |
 
 ### Carga (sección 9)
@@ -508,7 +508,7 @@ La base nueva parte vacía. Para tener datos reales desde el primer día:
 
 | Fixture | Contenido | De dónde sale |
 |---|---|---|
-| `fixtures/talleres.json` | Los 4 talleres, objetivo, actividad, producto e intentos. Títulos según CAM-12: "Identificación del incidente crítico", "Del aula a la transformación profesional", "Confrontación teórica" y "Transformación de la práctica e innovación pedagógica". | Documentos de la profesora; mientras tanto, el texto del frontend. |
+| `fixtures/talleres.json` | Los 4 talleres, objetivo, actividad, producto e intentos. | Documentos "Taller 1" a "Taller 4" de la profesora. |
 | `fixtures/preguntas.json` | Las 30 preguntas con sus alternativas, la correcta y la explicación. Las actuales son de ejemplo: la profesora enviará las definitivas (CAM-08). | `QUESTION_BANK` en `reflexIA/src/services/theoryQuizService.ts`. |
 | `fixtures/innovaciones.json` | Ya existe. | — |
 
@@ -520,6 +520,11 @@ python manage.py loaddata talleres preguntas innovaciones
 
 **Estado (29-11-2026).** Los dos fixtures están en `reflexIA_App/fixtures/`, con pruebas en `tests_datos_iniciales.py`:
 - `talleres.json`: títulos de CAM-12 y productos de CAM-15 (talleres 1 y 2). Objetivo, actividad y el producto de los talleres 3 y 4 salen del texto del frontend y empiezan con "Provisional:". Sin fecha límite y con 3 intentos. Cuando lleguen los documentos de la profesora, basta con cambiar los textos del JSON.
+
+**Estado (30-11-2026).** Llegaron los documentos de la profesora:
+- `talleres.json` trae el título, el objetivo, la actividad y el producto de los documentos "Taller 1" a "Taller 4", iguales a los del frontend. Los títulos reemplazan a los de CAM-12: "Del aula a la transformación profesional" es el nombre de toda la propuesta, no el de un taller. Ya no quedan textos provisionales (lo revisa una prueba). Siguen sin fecha límite y con 3 intentos.
+- Las **30 preguntas reales** del documento "Banco de preguntas" no van en el repositorio, que es público, porque mostrarían la respuesta correcta. Igual que la whitelist, se cargan aparte: `datos_privados/preguntas_reales.json` (ignorada por Git), con los mismos ids que `preguntas.json` (1 a 30 y 1 a 120) para que `loaddata` reemplace las de ejemplo. El `preguntas.json` del repositorio queda con las de ejemplo para las pruebas y las bases locales. El documento no trae explicaciones.
+- Quedan fuera de B-5: el formulario y el marco teórico de cada taller (están en el frontend; en el backend serían B-9) y las rúbricas ("Instrumento de evaluación") y la escala de notas, que ni el frontend ni el backend tienen.
 - `preguntas.json`: las 30 preguntas de ejemplo de `QUESTION_BANK`, con sus alternativas y la correcta, **sin la explicación**: el campo `explicacion` lo crea B-Q1, y quien lo cree agrega las explicaciones al fixture (también están en `QUESTION_BANK`).
 
 ### B-Q1. El servidor corrige el cuestionario (Estudiante 3)
@@ -749,7 +754,7 @@ El objetivo es un conjunto **documentado** en ambos lados, que cualquiera del eq
 
 ### 8.1 Backend (Django `TestCase`)
 
-Hay 173 pruebas en 8 archivos (`tests_respuestas.py`, `tests_impulsos.py`, `tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1.
+Hay 174 pruebas en 8 archivos (`tests_respuestas.py`, `tests_impulsos.py`, `tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1.
 
 ```bash
 python manage.py test                                     # todas

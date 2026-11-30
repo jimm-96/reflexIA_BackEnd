@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **173 pruebas en 8 archivos, todas pasan.**
+Al cierre de este documento: **174 pruebas en 8 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -46,10 +46,10 @@ Al cierre de este documento: **173 pruebas en 8 archivos, todas pasan.**
 | [`tests_errores.py`](#tests_errorespy-formato-uniforme-de-errores) | Formato uniforme de errores | 20 | etapa 10 |
 | [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (salud, CORS, HTTPS y backend de TiDB) | 13 | B-3 y B-6 |
 | [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
-| [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 7 | B-5 |
+| [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 8 | B-5 |
 | [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso y protección de los intentos | 17 | B-I2 |
 | [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 13 | B-10 |
-| **Total** | 34 unitarias y 139 de integración | **173** | |
+| **Total** | 35 unitarias y 139 de integración | **174** | |
 
 ---
 
@@ -469,7 +469,7 @@ Panel de administración de intentos. Comando: `python manage.py test reflexIA_A
 
 ## `tests_datos_iniciales.py`: Datos iniciales
 
-Los fixtures de `fixtures/` cargan en una base vacía y respetan las reglas de los modelos. Revisan la estructura, no los textos, así que siguen sirviendo cuando lleguen los textos definitivos de la profesora. **7 pruebas.** Tarea: B-5.
+Los fixtures de `fixtures/` cargan en una base vacía y respetan las reglas de los modelos. Revisan la estructura y, en los talleres, los títulos y que no quede ningún texto provisional. **8 pruebas.** Tarea: B-5.
 
 ```bash
 python manage.py test reflexIA_App.tests_datos_iniciales
@@ -489,9 +489,10 @@ Comando: `python manage.py test reflexIA_App.tests_datos_iniciales.LoaddataTests
 
 | Prueba | Tipo | Qué verifica |
 |---|---|---|
-| `test_trae_los_cuatro_talleres_con_los_titulos_oficiales` | Unitaria | Trae los talleres 1 a 4 con los títulos de CAM-12. |
+| `test_trae_los_cuatro_talleres_con_los_titulos_oficiales` | Unitaria | Trae los talleres 1 a 4 con los títulos de los documentos de la profesora (los mismos del frontend). |
 | `test_cada_taller_es_valido_y_tiene_sus_textos` | Unitaria | Cada taller pasa `full_clean()` y tiene objetivo, actividad y producto. |
 | `test_sin_plazo_y_con_los_intentos_por_defecto` | Unitaria | Sin fecha límite (la fija el docente) y con 3 intentos. |
+| `test_ningun_texto_es_provisional` | Unitaria | Ni el título, ni el objetivo, ni la actividad, ni el producto dicen "Provisional". |
 
 ### `PreguntasFixtureTests`
 

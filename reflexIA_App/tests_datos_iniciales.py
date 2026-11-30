@@ -2,8 +2,8 @@
 Pruebas de los datos iniciales (tarea B-5).
 
 - Los fixtures se cargan con `loaddata` en una base vacía.
-- talleres.json trae los 4 talleres con los títulos oficiales (CAM-12) y
-  respeta los validadores del modelo.
+- talleres.json trae los 4 talleres con los títulos de los documentos de la
+  profesora (los mismos del frontend) y respeta los validadores del modelo.
 - preguntas.json trae las 30 preguntas de ejemplo del frontend, cada una
   con 4 alternativas y exactamente una correcta.
 """
@@ -14,11 +14,12 @@ from django.test import TestCase
 
 from .models import Alternativa, Innovacion, PreguntaTeorica, Taller
 
+# Títulos de los documentos "Taller 1" a "Taller 4" (reemplazan a los de CAM-12).
 TITULOS_OFICIALES = [
     'Identificación del incidente crítico',
-    'Del aula a la transformación profesional',
-    'Confrontación teórica',
-    'Transformación de la práctica e innovación pedagógica',
+    'Análisis del incidente crítico: de la descripción a la comprensión de la práctica',
+    'Confrontación teórica y con pares y/o docentes',
+    'De la reflexión a la transformación de la práctica docente',
 ]
 
 
@@ -56,6 +57,14 @@ class TalleresFixtureTests(TestCase):
             with self.subTest(taller=taller.numero):
                 self.assertIsNone(taller.fecha_limite)
                 self.assertEqual(taller.intentos_maximos, Taller.INTENTOS_POR_DEFECTO)
+
+    def test_ningun_texto_es_provisional(self):
+        # Los textos salen de los documentos de la profesora: no queda
+        # ninguno de los provisionales de la primera versión del fixture.
+        for taller in Taller.objects.all():
+            for campo in ('titulo', 'objetivo', 'actividad', 'producto'):
+                with self.subTest(taller=taller.numero, campo=campo):
+                    self.assertNotIn('Provisional', getattr(taller, campo))
 
 
 class PreguntasFixtureTests(TestCase):

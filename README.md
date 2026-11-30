@@ -150,18 +150,20 @@ python manage.py loaddata talleres preguntas innovaciones
 ```
 | Fixture | Qué carga | Ids |
 |---|---|---|
-| `talleres` | Los 4 talleres con sus títulos oficiales. El objetivo, la actividad y el producto de los talleres 3 y 4 son **provisionales** (marcados así) hasta tener los documentos de la profesora; sin fecha límite y con 3 intentos. | 1 a 4 |
-| `preguntas` | Las 30 preguntas **de ejemplo** del cuestionario, con 4 alternativas cada una y la correcta marcada. La profesora enviará las definitivas. | 1 a 30 y alternativas 1 a 120 |
+| `talleres` | Los 4 talleres con el título, el objetivo, la actividad y el producto de los documentos de la profesora; sin fecha límite y con 3 intentos. | 1 a 4 |
+| `preguntas` | Las 30 preguntas **de ejemplo** del cuestionario, con 4 alternativas cada una y la correcta marcada. Las reales no están en el repositorio (ver abajo). | 1 a 30 y alternativas 1 a 120 |
 | `innovaciones` | Los 5 casos ilustrativos de la biblioteca con sus pasos. | 1 a 5 y pasos 1 a 20 |
 
 Si esos ids ya existen, `loaddata` los sobrescribe. La whitelist no va en un fixture: se carga a mano en `/admin/`.
+
+Las **preguntas reales** de la profesora tampoco van en el repositorio, que es público, porque mostrarían la respuesta correcta. Se guardan en `datos_privados/preguntas_reales.json` (ignorada por Git), con los mismos ids que las de ejemplo, y se cargan solo en la base que las necesite: `python manage.py loaddata datos_privados/preguntas_reales.json`.
 
 ### 10. Ejecutar las pruebas
 ```bash
 python manage.py test
 ```
 
-Catálogo de las 173 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+Catálogo de las 174 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
 
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
