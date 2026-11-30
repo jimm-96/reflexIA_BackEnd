@@ -1,7 +1,8 @@
 """
-Pruebas de la configuración para integrar y desplegar (tareas B-3 y B-6).
+Pruebas de la configuración para integrar y desplegar (tareas B-3, B-6 y B-7).
 
-- GET /api/salud/: la única ruta pública, para Render y Locust.
+- GET /api/salud/: la única ruta pública de la API, para Render y Locust.
+- GET /: la raíz presenta el servicio, sin pedir sesión.
 - CORS: solo el frontend permitido puede llamar a la API desde el navegador.
 - HTTPS en producción: redirección y HSTS, salvo en /api/salud/.
 - Backend de TiDB: las migraciones no ponen valor por defecto en columnas JSON.
@@ -47,6 +48,29 @@ class SaludTests(TestCase):
         response = self.client.get('/api/talleres/')
 
         self.assertEqual(response.status_code, 401)
+
+
+class InicioTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_responde_200_sin_sesion_y_dice_donde_esta_la_api(self):
+        response = self.client.get('/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            'nombre': 'API de ReflexIA',
+            'estado': 'ok',
+            'api': '/api/',
+            'salud': '/api/salud/',
+            'admin': '/admin/',
+        })
+
+    def test_solo_acepta_get(self):
+        response = self.client.post('/')
+
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.json()['error'], 'metodo_no_permitido')
 
 
 @override_settings(CORS_ALLOWED_ORIGINS=[FRONTEND])
