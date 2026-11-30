@@ -233,7 +233,9 @@ class EvaluacionSerializer(serializers.ModelSerializer):
             'resultado',
             'fecha',
         )
-        read_only_fields = ('fecha',)
+        # `resultado` lo calcula el modelo desde la nota: si llega en la
+        # petición, se ignora.
+        read_only_fields = ('resultado', 'fecha')
         extra_kwargs = {
             'estudiante': {
                 'error_messages': {

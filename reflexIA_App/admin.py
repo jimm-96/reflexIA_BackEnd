@@ -94,7 +94,8 @@ class EvaluacionAdmin(admin.ModelAdmin):
     list_display = ('estudiante', 'taller', 'nota', 'resultado', 'fecha')
     list_filter = ('resultado', 'taller')
     search_fields = ('estudiante__correo', 'estudiante__nombre', 'taller__titulo')
-    readonly_fields = ('fecha',)
+    # El resultado se calcula desde la nota: se muestra, pero no se edita.
+    readonly_fields = ('resultado', 'fecha')
     list_select_related = ('estudiante', 'taller')
 
 
