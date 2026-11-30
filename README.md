@@ -160,7 +160,7 @@ Si esos ids ya existen, `loaddata` los sobrescribe. La whitelist no va en un fix
 python manage.py test
 ```
 
-Catálogo de las 155 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+Catálogo de las 160 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
 
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
