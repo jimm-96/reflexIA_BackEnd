@@ -61,7 +61,6 @@ class ValidacionTests(ErroresTestCase):
         payload = {
             'estudiante': self.estudiante.pk,
             'taller': self.taller.pk,
-            'resultado': 'approved',
         }
         for nota in (70, 6.66, 'siete'):
             with self.subTest(nota=nota):

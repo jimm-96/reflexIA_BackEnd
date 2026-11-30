@@ -441,7 +441,6 @@ class EvaluacionesPermisosTests(PermisosTestCase):
             'estudiante': self.estudiante.pk,
             'taller': self.taller.pk,
             'nota': 7.0,
-            'resultado': 'approved',
         }
 
     def test_solo_el_profesor_pone_notas(self):
@@ -453,10 +452,10 @@ class EvaluacionesPermisosTests(PermisosTestCase):
 
     def test_estudiante_solo_ve_sus_notas(self):
         Evaluacion.objects.create(
-            estudiante=self.estudiante, taller=self.taller, nota=Decimal('6.0'), resultado='approved',
+            estudiante=self.estudiante, taller=self.taller, nota=Decimal('6.0'),
         )
         Evaluacion.objects.create(
-            estudiante=self.otro_estudiante, taller=self.taller, nota=Decimal('3.0'), resultado='failed',
+            estudiante=self.otro_estudiante, taller=self.taller, nota=Decimal('3.0'),
         )
 
         lista = self.cliente(self.estudiante).get(self.endpoint)
