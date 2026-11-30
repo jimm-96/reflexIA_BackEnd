@@ -182,11 +182,11 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | B-2 | MySQL local y configuración para TiDB. | Estudiante 1 | D-1 | ✅ | `mysql` (PR #36) · Issue #19 | `DB_ENGINE`: `mysql`, `tidb` o `sqlite`. |
 | B-3 | CORS, WhiteNoise, gunicorn y `/api/salud/`. | Estudiante 1 | B-1 | ✅ | `config-produccion` (PR #17) | Con pruebas en `tests_configuracion.py`. gunicorn no corre en Windows: se prueba en Render (B-6). |
 | B-4 | Cuentas y sesiones: cuenta junto con la whitelist, cierre de sesión, vencimiento, límite de contraseñas e `id` en `/auth/yo/`. | Estudiante 1 | B-1 | ✅ | `cuentas-sesiones` (PR #35) · Issue #20 | |
-| B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | 🔄 | `datos-iniciales` (PR #39) · Issue #21 | Fixtures cargados con pruebas en `tests_datos_iniciales.py`, también en producción (B-6). Textos de los talleres según los documentos de la profesora (`textos-talleres`). Las preguntas reales se cargan fuera del repositorio (`datos_privados/`). Falta la whitelist de producción, que se carga en `/admin/` cuando estén los correos; las explicaciones de las preguntas se agregan con B-Q1. |
+| B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | 🔄 | `datos-iniciales` (PR #39) · Issue #21 | Fixtures cargados con pruebas en `tests_datos_iniciales.py`, también en producción (B-6). Textos de los talleres según los documentos de la profesora (`textos-talleres`). Las preguntas reales se cargan fuera del repositorio (`datos_privados/`). En la whitelist de producción hay cuentas de prueba del equipo, una por rol (sus contraseñas se comparten por privado). Falta la whitelist real, que se carga en `/admin/` cuando estén los correos; las explicaciones de las preguntas se agregan con B-Q1. |
 | B-Q1 | Endpoint `rendir`: el servidor corrige el cuestionario, con pruebas. | Estudiante 3 | D-2 | ⏳ | Issue #25 | |
 | B-I2 | Endpoint `impulsos` y protección de los intentos, con pruebas (incluida la invariante del borrador). | Estudiante 4 | D-2 | ✅ | `impulsos` (PR #41) · Issue #26 | Guarda el impulso completo (cambio anotado en #26). Hecho, con pruebas. |
-| B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | 👀 | `despliegue-render` (PR #42) · Issue #22 | Publicado en `https://reflexia-backend.onrender.com` con TiDB: HTTPS y HSTS, superusuario y datos iniciales cargados. Backend `reflexIA_Proyect.tidb` para la migración 0011. Con pruebas en `tests_configuracion.py`. |
-| B-7 | README del backend con URL pública y variables. | Estudiante 1 | B-6 | 👀 | `documentar-backend` · Issue #23 | README con la URL pública, la sección de producción (Render, variables, despliegue manual y carga de datos) y la raíz `/` pública, con pruebas en `tests_configuracion.py`. |
+| B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | ✅ | `despliegue-render` (PR #42) · Issue #22 | Publicado en `https://reflexia-backend.onrender.com` con TiDB: HTTPS y HSTS, superusuario y datos iniciales cargados. Backend `reflexIA_Proyect.tidb` para la migración 0011. Con pruebas en `tests_configuracion.py`. |
+| B-7 | README del backend con URL pública y variables. | Estudiante 1 | B-6 | ✅ | `documentar-backend` (PR #46) · Issue #23 | README con la URL pública, la sección de producción (Render, variables, despliegue manual y carga de datos) y la raíz `/` pública, con pruebas en `tests_configuracion.py`. El login de la API navegable redirige a `/api/` (`cierre-datos-iniciales`). |
 | B-8 | Lectura de estudiantes para el profesor guía y resultado de la evaluación derivado de la nota, con pruebas. | Estudiante 4 | D-2 | ✅ | `estudiantes-docente` (PR #40) · Issue #27 | Endpoint y resultado desde la nota hechos, con pruebas. |
 | B-9 | Modelos para la estructura de talleres y los trabajos enviados a innovaciones. | Por asignar | D-2 | ⏳ | Issue #28 | |
 | B-10 | Guardar las respuestas de los formularios de cada taller (`Reflexion.respuestas`), con pruebas. | Estudiante 4 | B-I2 | 👀 | `respuestas-taller` · Issue #43 | Migración `0012`. Al integrar, desplegar en Render. Falta conectarlo en el frontend. |
@@ -214,7 +214,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | Issue reflexIA#51 | |
 | P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ⏳ | Issue reflexIA#52 | |
 | P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ⏳ | Issue reflexIA#53 | |
-| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 176 pruebas actuales (incluidas las de B-4, B-5, B-6, B-8, B-I2 y B-10). Faltan las de B-Q1, que agrega cada responsable. |
+| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 178 pruebas actuales (incluidas las de B-4, B-5, B-6, B-8, B-I2 y B-10). Faltan las de B-Q1, que agrega cada responsable. |
 | P-7 | `docs/pruebas.md` del frontend (catálogo completo). | Estudiante 2 (+ cada uno las suyas) | P-2 a P-5 | ⏳ | Issue reflexIA#54 | |
 
 ### Carga (sección 9)
@@ -232,8 +232,8 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
 | X-1 | Checklist "funciona igual que en local" completo (sección 7). | Todos | F-9 | ⏳ | Issue #34 | |
-| X-2 | READMEs de ambos repos con las URLs públicas. | Estudiantes 1 y 2 | F-9 | ⏳ | Issue #34 | |
-| X-3 | Meta de 6 commits propios verificada (Estudiante 1). | Estudiante 1 | — | ⏳ | Issue #34 | |
+| X-2 | READMEs de ambos repos con las URLs públicas. | Estudiantes 1 y 2 | F-9 | 🔄 | Issue #34 | Backend listo: README con la URL pública (PR #46). Falta el README del frontend con la URL de Vercel. |
+| X-3 | Meta de 6 commits propios verificada (Estudiante 1). | Estudiante 1 | — | ✅ | Issue #34 | 48 commits propios en `main` del backend (sin merges), al 30-11-2026. |
 | X-4 | Meta de 6 commits propios verificada (Estudiante 2). | Estudiante 2 | — | ⏳ | Issue #34 | |
 | X-5 | Meta de 6 commits propios verificada (Estudiante 3). | Estudiante 3 | — | ⏳ | Issue #34 | |
 | X-6 | Meta de 6 commits propios verificada (Estudiante 4). | Estudiante 4 | — | ⏳ | Issue #34 | |
@@ -756,7 +756,7 @@ El objetivo es un conjunto **documentado** en ambos lados, que cualquiera del eq
 
 ### 8.1 Backend (Django `TestCase`)
 
-Hay 176 pruebas en 8 archivos (`tests_respuestas.py`, `tests_impulsos.py`, `tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1.
+Hay 178 pruebas en 8 archivos (`tests_respuestas.py`, `tests_impulsos.py`, `tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1.
 
 ```bash
 python manage.py test                                     # todas
