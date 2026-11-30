@@ -4,13 +4,17 @@ Pruebas de la configuración para integrar y desplegar (tareas B-3 y B-6).
 - GET /api/salud/: la única ruta pública, para Render y Locust.
 - CORS: solo el frontend permitido puede llamar a la API desde el navegador.
 - HTTPS en producción: redirección y HSTS, salvo en /api/salud/.
+- Backend de TiDB: las migraciones no ponen valor por defecto en columnas JSON.
 
 Los orígenes se fijan con override_settings, para que las pruebas no
 dependan de lo que cada integrante tenga en su .env.
 """
 
-from django.test import TestCase, override_settings
+from django.db import connection, models
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
+
+from reflexIA_Proyect.tidb.base import DatabaseWrapper as TiDBDatabaseWrapper
 
 FRONTEND = 'http://localhost:5173'
 OTRO_ORIGEN = 'http://sitio-desconocido.com'
@@ -113,3 +117,28 @@ class HttpsTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('Strict-Transport-Security', response.headers)
+
+
+class TiDBBackendTests(SimpleTestCase):
+    """
+    Producción (tarea B-6): TiDB rechaza `DEFAULT ('{}')` en una columna JSON
+    (error 1064 en la migración 0011). Se revisa sin conectarse a TiDB.
+    """
+
+    def setUp(self):
+        tidb = TiDBDatabaseWrapper({**connection.settings_dict}, 'tidb')
+        self.editor = tidb.SchemaEditorClass(tidb, collect_sql=True)
+
+    def campo(self, campo):
+        campo.set_attributes_from_name('columna')
+        return campo
+
+    def test_no_pone_valor_por_defecto_en_columnas_json_ni_de_texto(self):
+        for campo in (models.JSONField(default=dict), models.TextField(default='')):
+            with self.subTest(campo=type(campo).__name__):
+                self.assertTrue(self.editor.skip_default(self.campo(campo)))
+
+    def test_mantiene_el_valor_por_defecto_en_las_demas_columnas(self):
+        for campo in (models.CharField(max_length=10, default='a'), models.IntegerField(default=0)):
+            with self.subTest(campo=type(campo).__name__):
+                self.assertFalse(self.editor.skip_default(self.campo(campo)))
