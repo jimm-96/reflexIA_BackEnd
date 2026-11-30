@@ -77,6 +77,7 @@ class ReflexionAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {'fields': ('estudiante', 'taller', 'estado', 'intentos_usados')}),
         ('Análisis del incidente', {'fields': ('contexto', 'descripcion', 'actores', 'relevancia')}),
+        ('Preguntas del taller', {'fields': ('respuestas',)}),
         ('Fechas', {'fields': ('fecha_creacion', 'fecha_actualizacion')}),
     )
 

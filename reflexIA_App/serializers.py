@@ -147,11 +147,34 @@ class IntentoCuestionarioSerializer(serializers.ModelSerializer):
         }
 
 
+# Límites de `respuestas`: el taller con más preguntas tiene 10, y cada texto
+# admite lo mismo que en el frontend.
+MAXIMO_RESPUESTAS = 30
+MAXIMO_CLAVE_RESPUESTA = 60
+MAXIMO_TEXTO_RESPUESTA = 12000
+
+
 class ReflexionSerializer(serializers.ModelSerializer):
     # El estudiante y el taller se reciben por su id; la respuesta agrega
     # el correo y el número para leerla sin buscar los ids.
     correo_estudiante = serializers.EmailField(source='estudiante.correo', read_only=True)
     numero_taller = serializers.IntegerField(source='taller.numero', read_only=True)
+    # Si no llega en un PATCH, se conserva; si llega, reemplaza a la anterior.
+    respuestas = serializers.DictField(
+        child=serializers.CharField(allow_blank=True, max_length=MAXIMO_TEXTO_RESPUESTA),
+        required=False,
+    )
+
+    def validate_respuestas(self, respuestas):
+        if len(respuestas) > MAXIMO_RESPUESTAS:
+            raise serializers.ValidationError(
+                f'Se admiten hasta {MAXIMO_RESPUESTAS} respuestas.'
+            )
+        if any(len(clave) > MAXIMO_CLAVE_RESPUESTA for clave in respuestas):
+            raise serializers.ValidationError(
+                f'Cada clave admite hasta {MAXIMO_CLAVE_RESPUESTA} caracteres.'
+            )
+        return respuestas
 
     class Meta:
         model = Reflexion
@@ -165,6 +188,7 @@ class ReflexionSerializer(serializers.ModelSerializer):
             'descripcion',
             'actores',
             'relevancia',
+            'respuestas',
             'estado',
             'intentos_usados',
             'fecha_creacion',

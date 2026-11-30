@@ -240,6 +240,10 @@ class Reflexion(models.Model):
     (src/models/criticalIncident.ts). Los cuatro textos son los cuatro
     pasos del formulario. Los valores guardados de `estado` siguen el
     frontend; las etiquetas se muestran en español.
+
+    Cada taller tiene además preguntas propias que no caben en esos cuatro
+    textos (por ejemplo, las filas de la matriz del Taller 2): van en
+    `respuestas` (tarea B-10).
     """
 
     ESTADO_CHOICES = [
@@ -265,6 +269,9 @@ class Reflexion(models.Model):
     descripcion = models.TextField('descripción del hecho', blank=True)
     actores = models.TextField('actores e influencia', blank=True)
     relevancia = models.TextField('relevancia pedagógica', blank=True)
+    # Objeto {clave de la pregunta: texto}, igual que `answers` en el
+    # frontend. Las preguntas las define el formulario de cada taller.
+    respuestas = models.JSONField('respuestas del formulario', default=dict, blank=True)
     estado = models.CharField(max_length=10, choices=ESTADO_CHOICES, default='draft')
     intentos_usados = models.PositiveSmallIntegerField(
         'intentos usados',
