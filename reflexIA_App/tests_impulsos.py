@@ -5,7 +5,7 @@ Revisan el descuento de intentos, el límite del taller, quién puede pedirlo
 y qué datos recibe el estudiante.
 """
 
-from .models import Reflexion, Retroalimentacion
+from .models import Reflexion, Retroalimentacion, Taller
 from .tests_permisos import PermisosTestCase
 
 
@@ -164,3 +164,77 @@ class ImpulsoPermisosTests(ImpulsoTestCase):
         guardada = Retroalimentacion.objects.get()
         self.assertEqual(len(guardada.detalle_ia['pistas']), 1)
         self.assertEqual(guardada.numero_intento, 1)
+
+
+class ProteccionDeIntentosTests(ImpulsoTestCase):
+    """Cierra las formas de saltarse el límite de intentos."""
+
+    def setUp(self):
+        super().setUp()
+        self.detalle = f'/api/reflexiones/{self.reflexion.pk}/'
+
+    def editar(self, **datos):
+        return self.cliente(self.estudiante).patch(self.detalle, datos, format='json')
+
+    def test_el_estudiante_no_reinicia_sus_intentos(self):
+        self.pedir()
+
+        response = self.editar(intentos_usados=0)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.intentos_usados(), 1)
+
+    def test_una_reflexion_nueva_no_trae_intentos_usados(self):
+        self.reflexion.delete()
+
+        response = self.cliente(self.estudiante).post(
+            '/api/reflexiones/',
+            {'estudiante': self.estudiante.pk, 'taller': self.taller.pk, 'intentos_usados': 3},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['intentos_usados'], 0)
+
+    def test_el_estudiante_no_elimina_reflexiones(self):
+        response = self.cliente(self.estudiante).delete(self.detalle)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Reflexion.objects.filter(pk=self.reflexion.pk).exists())
+
+    def test_el_estudiante_envia_su_borrador(self):
+        response = self.editar(estado='submitted')
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['estado'], 'submitted')
+
+    def test_el_estudiante_no_hace_otros_cambios_de_estado(self):
+        for actual, nuevo in (('draft', 'reviewed'), ('submitted', 'draft'), ('submitted', 'reviewed')):
+            Reflexion.objects.filter(pk=self.reflexion.pk).update(estado=actual)
+            with self.subTest(actual=actual, nuevo=nuevo):
+                self.assertEqual(self.editar(estado=nuevo).status_code, 400)
+                self.reflexion.refresh_from_db()
+                self.assertEqual(self.reflexion.estado, actual)
+
+    def test_una_reflexion_nueva_parte_como_borrador(self):
+        self.reflexion.delete()
+
+        response = self.cliente(self.estudiante).post(
+            '/api/reflexiones/',
+            {'estudiante': self.estudiante.pk, 'taller': self.taller.pk, 'estado': 'reviewed'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Reflexion.objects.exists())
+
+    def test_el_estudiante_no_cambia_el_taller(self):
+        otro = Taller.objects.create(
+            numero=2, titulo='Taller 2', objetivo='o', actividad='a', producto='p',
+        )
+
+        response = self.editar(taller=otro.pk)
+
+        self.assertEqual(response.status_code, 400)
+        self.reflexion.refresh_from_db()
+        self.assertEqual(self.reflexion.taller, self.taller)
