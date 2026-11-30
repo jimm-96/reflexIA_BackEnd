@@ -1,15 +1,20 @@
 """
-Pruebas de la configuración para integrar y desplegar (tarea B-3).
+Pruebas de la configuración para integrar y desplegar (tareas B-3 y B-6).
 
 - GET /api/salud/: la única ruta pública, para Render y Locust.
 - CORS: solo el frontend permitido puede llamar a la API desde el navegador.
+- HTTPS en producción: redirección y HSTS, salvo en /api/salud/.
+- Backend de TiDB: las migraciones no ponen valor por defecto en columnas JSON.
 
 Los orígenes se fijan con override_settings, para que las pruebas no
 dependan de lo que cada integrante tenga en su .env.
 """
 
-from django.test import TestCase, override_settings
+from django.db import connection, models
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
+
+from reflexIA_Proyect.tidb.base import DatabaseWrapper as TiDBDatabaseWrapper
 
 FRONTEND = 'http://localhost:5173'
 OTRO_ORIGEN = 'http://sitio-desconocido.com'
@@ -81,3 +86,59 @@ class CorsTests(TestCase):
 
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response.headers.get('Access-Control-Allow-Origin'), FRONTEND)
+
+
+@override_settings(SECURE_SSL_REDIRECT=True, SECURE_HSTS_SECONDS=3600)
+class HttpsTests(TestCase):
+    """Producción (tarea B-6): lo que Render recibe con DJANGO_DEBUG=False."""
+
+    def setUp(self):
+        self.client = APIClient()
+
+    def por_https(self, ruta):
+        # Render atiende HTTPS y avisa a Django con este encabezado.
+        return self.client.get(ruta, HTTP_X_FORWARDED_PROTO='https')
+
+    def test_por_http_redirige_a_https(self):
+        response = self.client.get('/api/talleres/')
+
+        self.assertEqual(response.status_code, 301)
+        self.assertTrue(response.headers['Location'].startswith('https://'))
+
+    def test_por_https_responde_normal_y_con_hsts(self):
+        response = self.por_https('/api/talleres/')
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.headers.get('Strict-Transport-Security'), 'max-age=3600')
+
+    def test_salud_responde_tambien_por_http(self):
+        # El Health Check de Render la llama sin HTTPS.
+        response = self.client.get('/api/salud/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('Strict-Transport-Security', response.headers)
+
+
+class TiDBBackendTests(SimpleTestCase):
+    """
+    Producción (tarea B-6): TiDB rechaza `DEFAULT ('{}')` en una columna JSON
+    (error 1064 en la migración 0011). Se revisa sin conectarse a TiDB.
+    """
+
+    def setUp(self):
+        tidb = TiDBDatabaseWrapper({**connection.settings_dict}, 'tidb')
+        self.editor = tidb.SchemaEditorClass(tidb, collect_sql=True)
+
+    def campo(self, campo):
+        campo.set_attributes_from_name('columna')
+        return campo
+
+    def test_no_pone_valor_por_defecto_en_columnas_json_ni_de_texto(self):
+        for campo in (models.JSONField(default=dict), models.TextField(default='')):
+            with self.subTest(campo=type(campo).__name__):
+                self.assertTrue(self.editor.skip_default(self.campo(campo)))
+
+    def test_mantiene_el_valor_por_defecto_en_las_demas_columnas(self):
+        for campo in (models.CharField(max_length=10, default='a'), models.IntegerField(default=0)):
+            with self.subTest(campo=type(campo).__name__):
+                self.assertFalse(self.editor.skip_default(self.campo(campo)))

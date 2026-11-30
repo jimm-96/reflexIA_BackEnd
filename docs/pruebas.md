@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **155 pruebas en 7 archivos, todas pasan.**
+Al cierre de este documento: **160 pruebas en 7 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -44,11 +44,11 @@ Al cierre de este documento: **155 pruebas en 7 archivos, todas pasan.**
 | [`tests_permisos.py`](#tests_permisospy-autenticación-y-permisos-por-rol) | Autenticación y permisos por rol | 37 | etapa 9 y B-8 |
 | [`tests_cuentas.py`](#tests_cuentaspy-cuentas-y-sesiones) | Cuentas y sesiones | 28 | B-4 |
 | [`tests_errores.py`](#tests_errorespy-formato-uniforme-de-errores) | Formato uniforme de errores | 20 | etapa 10 |
-| [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (salud y CORS) | 8 | B-3 |
+| [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (salud, CORS, HTTPS y backend de TiDB) | 13 | B-3 y B-6 |
 | [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 7 | B-5 |
 | [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso y protección de los intentos | 17 | B-I2 |
-| **Total** | 32 unitarias y 123 de integración | **155** | |
+| **Total** | 34 unitarias y 126 de integración | **160** | |
 
 ---
 
@@ -289,7 +289,7 @@ Errores que no son de validación. Comando: `python manage.py test reflexIA_App.
 
 ## `tests_configuracion.py`: Configuración para integrar y desplegar
 
-Ruta de salud y CORS para el frontend. **8 pruebas.** Tarea: B-3.
+Ruta de salud, CORS para el frontend, HTTPS en producción y backend de TiDB. **13 pruebas.** Tareas: B-3 y B-6.
 
 ```bash
 python manage.py test reflexIA_App.tests_configuracion
@@ -316,6 +316,25 @@ CORS (`django-cors-headers`). Comando: `python manage.py test reflexIA_App.tests
 | `test_el_frontend_puede_enviar_el_token` | Integración | La consulta previa del navegador permite enviar el encabezado `Authorization`. |
 | `test_otro_origen_no_recibe_el_encabezado` | Integración | Un origen no permitido no recibe el encabezado. |
 | `test_los_errores_tambien_llevan_el_encabezado` | Integración | Las respuestas de error también lo llevan, para que el frontend pueda leer el 401. |
+
+### `HttpsTests`
+
+HTTPS en producción (`SECURE_SSL_REDIRECT` y HSTS, activos con `DJANGO_DEBUG=False`). Las pruebas los activan con `override_settings`, porque durante `manage.py test` están apagados. Comando: `python manage.py test reflexIA_App.tests_configuracion.HttpsTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_por_http_redirige_a_https` | Integración | Una petición por HTTP responde 301 hacia la misma URL con `https://`. |
+| `test_por_https_responde_normal_y_con_hsts` | Integración | Por HTTPS (el encabezado `X-Forwarded-Proto` que envía Render) responde normal y con `Strict-Transport-Security: max-age=3600`. |
+| `test_salud_responde_tambien_por_http` | Integración | `/api/salud/` responde 200 también por HTTP, porque el Health Check de Render la llama sin HTTPS. |
+
+### `TiDBBackendTests`
+
+Backend `reflexIA_Proyect.tidb` (ver la sección B-6 de `docs/integracion-y-despliegue.md`). Revisan el SQL que generarían las migraciones, sin conectarse a TiDB. Comando: `python manage.py test reflexIA_App.tests_configuracion.TiDBBackendTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_no_pone_valor_por_defecto_en_columnas_json_ni_de_texto` | Unitaria | Al agregar un campo JSON o de texto, la columna se crea sin `DEFAULT`, que TiDB rechaza (error 1064). |
+| `test_mantiene_el_valor_por_defecto_en_las_demas_columnas` | Unitaria | En las demás columnas (texto corto, números) el valor por defecto se mantiene. |
 
 ## `tests.py`: Datos y validaciones
 

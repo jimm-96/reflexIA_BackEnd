@@ -62,6 +62,8 @@ python manage.py runserver   # crear un taller desde /admin/ y leerlo en /api/ta
 Con eso: `migrate` completo, **118 pruebas OK contra TiDB** (unos 6 minutos, por la distancia; en local tardan segundos) y la búsqueda sin tildes funcionando.
 
 > **Decisión pendiente (#18):** `django-tidb` 6.0.1 declara soporte para **Django 6.0**, no 6.1. Funciona con todas las pruebas, pero es una combinación sin soporte oficial. Opciones: **A)** seguir así (recomendado: está probado) o **B)** bajar a Django 6.0 y repetir las pruebas.
+>
+> **Actualización (B-6, 30-11-2026):** en el primer despliegue apareció una diferencia: la migración 0011 falló en TiDB (error 1064 por `DEFAULT ('{}')` en una columna JSON), porque Django 6.1 dejó de revisar un ajuste de `django-tidb`. Se corrigió con el backend propio `reflexIA_Proyect.tidb` (detalle en la sección B-6). Si se elige la opción B, ese backend se puede borrar.
 
 > **No usen XAMPP para el MySQL local.** Trae MariaDB 10.4, más antiguo que la versión mínima que exige Django 6.1. Instalen **MySQL Community Server 8.4 LTS** (incluye MySQL Workbench) o usen Docker.
 
@@ -167,7 +169,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 |---|---|---|---|---|---|---|
 | D-1 | Base de datos de producción: prueba de viabilidad de TiDB y elección final (1.1). | Estudiante 1 | — | ✅ | Issue #19 | TiDB funciona con PyMySQL, `django-tidb` 6.0.1 y `utf8mb4_0900_ai_ci` (28-11-2026). Falta decidir en #18 si se sigue con Django 6.1. |
 | D-2 | Acordar los cambios del backend para integrar (1.2). | Todos | — | ⏳ | Issue #18 | |
-| D-3 | Generar la `SECRET_KEY` de producción (1.3). | Estudiante 1 | — | ⏳ | Issue #22 | Desde B-1 la clave se lee de `DJANGO_SECRET_KEY`. La de producción se genera al configurar Render (B-6). |
+| D-3 | Generar la `SECRET_KEY` de producción (1.3). | Estudiante 1 | — | ✅ | Issue #22 | Generada al configurar Render (30-11-2026). Está solo en las variables de Render, distinta de las locales. |
 | D-4 | Herramienta de pruebas del frontend (1.4). | Todos | — | ✅ | | Jest y React Testing Library, como exige la pauta (27-11-2026). |
 | D-5 | Acordar el alcance: qué queda fuera de la API (1.5). | Todos | — | ⏳ | Issue #18 | Propuesta actualizada el 27-11: sin Firebase. |
 | D-6 | Crear cuentas (TiDB, Render, Vercel), dar accesos y confirmar el reparto (1.6). | Todos | — | ⏳ | Issue #18 | Servicios de despliegue decididos: Vercel (frontend) y Render (backend). |
@@ -180,10 +182,10 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | B-2 | MySQL local y configuración para TiDB. | Estudiante 1 | D-1 | ✅ | `mysql` (PR #36) · Issue #19 | `DB_ENGINE`: `mysql`, `tidb` o `sqlite`. |
 | B-3 | CORS, WhiteNoise, gunicorn y `/api/salud/`. | Estudiante 1 | B-1 | ✅ | `config-produccion` (PR #17) | Con pruebas en `tests_configuracion.py`. gunicorn no corre en Windows: se prueba en Render (B-6). |
 | B-4 | Cuentas y sesiones: cuenta junto con la whitelist, cierre de sesión, vencimiento, límite de contraseñas e `id` en `/auth/yo/`. | Estudiante 1 | B-1 | ✅ | `cuentas-sesiones` (PR #35) · Issue #20 | |
-| B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | 🔄 | `datos-iniciales` · Issue #21 | Fixtures cargados con pruebas en `tests_datos_iniciales.py`. Textos de los talleres provisionales hasta los documentos de la profesora; las explicaciones de las preguntas se agregan con B-Q1. |
+| B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | 🔄 | `datos-iniciales` (PR #39) · Issue #21 | Fixtures cargados con pruebas en `tests_datos_iniciales.py`, también en producción (B-6). Falta la whitelist de producción, que se carga en `/admin/` cuando estén los correos. Textos de los talleres provisionales hasta los documentos de la profesora; las explicaciones de las preguntas se agregan con B-Q1. |
 | B-Q1 | Endpoint `rendir`: el servidor corrige el cuestionario, con pruebas. | Estudiante 3 | D-2 | ⏳ | Issue #25 | |
 | B-I2 | Endpoint `impulsos` y protección de los intentos, con pruebas (incluida la invariante del borrador). | Estudiante 4 | D-2 | 👀 | `impulsos` (PR #41) · Issue #26 | Guarda el impulso completo (cambio anotado en #26). Hecho, con pruebas. |
-| B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | ⏳ | Issue #22 | |
+| B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | 👀 | `despliegue-render` (PR #42) · Issue #22 | Publicado en `https://reflexia-backend.onrender.com` con TiDB: HTTPS y HSTS, superusuario y datos iniciales cargados. Backend `reflexIA_Proyect.tidb` para la migración 0011. Con pruebas en `tests_configuracion.py`. |
 | B-7 | README del backend con URL pública y variables. | Estudiante 1 | B-6 | ⏳ | Issue #23 | |
 | B-8 | Lectura de estudiantes para el profesor guía y resultado de la evaluación derivado de la nota, con pruebas. | Estudiante 4 | D-2 | ✅ | `estudiantes-docente` (PR #40) · Issue #27 | Endpoint y resultado desde la nota hechos, con pruebas. |
 | B-9 | Modelos para la estructura de talleres y los trabajos enviados a innovaciones. | Por asignar | D-2 | ⏳ | Issue #28 | |
@@ -211,7 +213,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | Issue reflexIA#51 | |
 | P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ⏳ | Issue reflexIA#52 | |
 | P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ⏳ | Issue reflexIA#53 | |
-| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 155 pruebas actuales (incluidas las de B-4, B-5, B-8 y B-I2). Faltan las de B-Q1, que agrega cada responsable. |
+| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 160 pruebas actuales (incluidas las de B-4, B-5, B-6, B-8 y B-I2). Faltan las de B-Q1, que agrega cada responsable. |
 | P-7 | `docs/pruebas.md` del frontend (catálogo completo). | Estudiante 2 (+ cada uno las suyas) | P-2 a P-5 | ⏳ | Issue reflexIA#54 | |
 
 ### Carga (sección 9)
@@ -406,7 +408,7 @@ DB_SSL=False
 | `DB_ENGINE` | Base | Backend de Django |
 |---|---|---|
 | `mysql` (por defecto) | MySQL 8.4 local, para desarrollar | `django.db.backends.mysql` |
-| `tidb` | TiDB Cloud Starter, en producción | `django_tidb` (no sirve contra un MySQL real) |
+| `tidb` | TiDB Cloud Starter, en producción | `reflexIA_Proyect.tidb`: `django_tidb` con un ajuste para Django 6.1 (ver B-6). No sirve contra un MySQL real |
 | `sqlite` | Archivo `db.sqlite3`, solo para equipos sin MySQL | `django.db.backends.sqlite3` |
 
 Un valor distinto detiene Django con un error claro. Los datos de conexión van en `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` y `DB_SSL` (TLS con los certificados de `certifi`; `True` para TiDB). La base de pruebas (`test_reflexia`) se crea con `utf8mb4_0900_ai_ci`. El conector es PyMySQL en todos los casos.
@@ -598,6 +600,8 @@ El texto del impulso lo envía el navegador, así que podría alterarse. Se acep
    ```
    Si el commit se hace desde Windows, marcarlo como ejecutable con `git update-index --chmod=+x build.sh`.
 2. Render → **New → Web Service** → conectar `reflexIA_BackEnd` → rama `main`.
+   - El repo es de jimm-96: para conectarlo con **Git Provider** (despliegue automático con cada cambio) el dueño debe autorizar la app de Render en el repo. Mientras tanto, usar **Public Git Repository** con `https://github.com/jimm-96/reflexIA_BackEnd`: funciona igual, pero cada actualización se lanza con **Manual Deploy → Deploy latest commit**.
+   - Region: **Virginia (US East)**.
    - Runtime: **Python 3**.
    - Build Command: `./build.sh`.
    - Start Command: `gunicorn reflexIA_Proyect.wsgi:application`.
@@ -607,7 +611,7 @@ El texto del impulso lo envía el navegador, así que podría alterarse. Se acep
 
    | Variable | Valor |
    |---|---|
-   | `PYTHON_VERSION` | `3.13.1` (o la versión exacta de su `.venv`) |
+   | `PYTHON_VERSION` | `3.13.17` (la versión exacta del `venv`) |
    | `DJANGO_SECRET_KEY` | La clave **nueva** de la sección 1.3, distinta de la local |
    | `DJANGO_DEBUG` | `False` |
    | `DJANGO_ALLOWED_HOSTS` | `reflexia-backend.onrender.com` (el dominio que asigne Render) |
@@ -615,11 +619,19 @@ El texto del impulso lo envía el navegador, así que podría alterarse. Se acep
    | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` por ahora; en F-9 se agrega la URL de Vercel |
    | `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Los de TiDB |
    | `DB_SSL` | `True` |
-4. Después del primer despliegue, en **Shell** de Render: `python manage.py createsuperuser` y `python manage.py loaddata talleres preguntas innovaciones`. Si el plan gratuito no incluye Shell, corran esos comandos **desde su computador** con su `.env` apuntando a TiDB. La base es la misma.
+4. Después del primer despliegue: `python manage.py createsuperuser` y `python manage.py loaddata talleres preguntas innovaciones`. El plan gratuito **no incluye Shell**, así que se corren **desde el computador** con el `.env` apuntando a TiDB (comentar el bloque de MySQL y activar el de TiDB). La base es la misma. Al terminar, volver el `.env` a MySQL. Mientras apunte a TiDB, **no correr `manage.py test`**: crearía una base de prueba en TiDB.
 5. Comprobar en el navegador:
    - `https://…onrender.com/api/salud/` responde `{"estado": "ok"}`;
    - `/admin/` se ve con estilos;
    - `/api/talleres/` responde 401 sin sesión.
+
+**Resultado (30-11-2026):** publicado en **`https://reflexia-backend.onrender.com`**, desde la rama `despliegue-render` y con Public Git Repository.
+
+- `/api/salud/` → 200 `{"estado": "ok"}`; `/api/talleres/` → 401 sin sesión; `/admin/` con estilos (WhiteNoise).
+- `http://` redirige a `https://` (301) y las respuestas llevan `Strict-Transport-Security: max-age=3600`.
+- En TiDB: migraciones hasta la 0011, 4 talleres, 30 preguntas con 120 alternativas, 5 innovaciones y el superusuario. La whitelist se carga en `/admin/` cuando estén los correos (B-5).
+- **Problema encontrado:** la migración 0011 falló con `(1064, ... near "'{}') NOT NULL CHECK (JSON_VALID(detalle_ia))")`. TiDB no acepta valores por defecto en columnas JSON ni de texto, y `django-tidb` 6.0.1 lo evita con un ajuste que Django 6.1 ya no revisa. **Solución:** el backend propio `reflexIA_Proyect.tidb` (`reflexIA_Proyect/tidb/base.py`), que hereda de `django_tidb` y agrega esas columnas sin valor por defecto; Django llena las filas existentes con un `UPDATE`. Probado en `TiDBBackendTests`. Cuando `django-tidb` soporte Django 6.1 (o si se baja a 6.0, #18), se borra y se vuelve a `ENGINE = 'django_tidb'`.
+- Pendiente: al integrar el PR, cambiar la rama del servicio a `main`; y, si jimm-96 autoriza la app de Render, conectar el repo para el despliegue automático.
 
 **El plan gratuito se duerme tras 15 minutos sin tráfico** y tarda cerca de un minuto en despertar. Antes de mostrar el sistema, abran `/api/salud/` unos 2 minutos antes.
 
@@ -726,7 +738,7 @@ El objetivo es un conjunto **documentado** en ambos lados, que cualquiera del eq
 
 ### 8.1 Backend (Django `TestCase`)
 
-Hay 155 pruebas en 7 archivos (`tests_impulsos.py`, `tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1.
+Hay 160 pruebas en 7 archivos (`tests_impulsos.py`, `tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1.
 
 ```bash
 python manage.py test                                     # todas
