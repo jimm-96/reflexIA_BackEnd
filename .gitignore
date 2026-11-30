@@ -16,6 +16,9 @@ staticfiles/
 # Variables de entorno (credenciales de MySQL más adelante)
 .env
 
+# Datos que no se publican (preguntas reales con sus respuestas correctas)
+datos_privados/
+
 # IDE
 .vscode/
 .idea/

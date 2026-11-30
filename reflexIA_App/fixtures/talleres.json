@@ -5,9 +5,9 @@
     "fields": {
       "numero": 1,
       "titulo": "Identificación del incidente crítico",
-      "objetivo": "Provisional: describir el escenario donde ocurrió el evento significativo, caracterizando el entorno educativo y las condiciones previas.",
-      "actividad": "Provisional: contexto e inicio del incidente (alumnos, infraestructura y conocimientos previos).",
-      "producto": "Ficha del incidente crítico con todos sus elementos.",
+      "objetivo": "Evocar una experiencia de aula significativa y sacarla a la luz sin juzgarla aún.",
+      "actividad": "Los estudiantes eligen una \"situación crítica\" reciente de su práctica; un conflicto, una clase que salió muy mal o una que salió inesperadamente bien ej. falta de participación de estudiantes, actividad que no logró el objetivo esperado, problemas de inclusión, conflictos de convivencia, uso inadecuado del tiempo pedagógico, dificultades de evaluación u otros.",
+      "producto": "Escriben una Ficha del incidente respondiendo a:\n¿Qué ocurrió?\n¿Quiénes participaron?\n¿Por qué fue significativo?\n¿Qué emociones generó?, ¿Qué sentí?\n¿Qué querían los estudiantes?\nBanco sistematizado de prompts utilizados, acompañado de un análisis reflexivo crítico sobre su pertinencia, utilidad y aporte al proceso de reflexión pedagógica.",
       "fecha_limite": null,
       "intentos_maximos": 3
     }
@@ -17,10 +17,10 @@
     "pk": 2,
     "fields": {
       "numero": 2,
-      "titulo": "Del aula a la transformación profesional",
-      "objetivo": "Provisional: relatar los acontecimientos objetivos sin juicios prematuros, identificando a los actores y sus roles e influencias.",
-      "actividad": "Provisional: descripción del hecho y actores (cronología y personas involucradas).",
-      "producto": "Matriz de análisis de contradicciones.",
+      "titulo": "Análisis del incidente crítico: de la descripción a la comprensión de la práctica",
+      "objetivo": "Analizar un incidente crítico ocurrido durante la práctica profesional, identificando las causas, decisiones pedagógicas, factores contextuales y creencias docentes involucradas, con el propósito de comprender su impacto en los procesos de enseñanza y aprendizaje.",
+      "actividad": "Retomando la ficha de incidente crítico elaborada en el Taller 1, los estudiantes profundizarán el análisis de la situación utilizando una matriz de análisis de contradicciones. Para ello deberán contrastar lo planificado con lo que realmente ocurrió, identificar las causas de dicha discrepancia, examinar las decisiones adoptadas y reflexionar sobre los factores contextuales, institucionales y personales que influyeron en el desarrollo del incidente.",
+      "producto": "Matriz de análisis de contradicciones (lo que planifiqué vs. lo que realmente sucedió). Complete la siguiente matriz analizando progresivamente la situación desde los niveles descriptivo, analítico y crítico.",
       "fecha_limite": null,
       "intentos_maximos": 3
     }
@@ -30,10 +30,10 @@
     "pk": 3,
     "fields": {
       "numero": 3,
-      "titulo": "Confrontación teórica",
-      "objetivo": "Provisional: analizar el fondo pedagógico del incidente conectándolo con conceptos teóricos de la reflexión profesional.",
-      "actividad": "Provisional: relevancia pedagógica y dilema (fundamentación con Schön y literatura).",
-      "producto": "Provisional: por definir según los documentos de la profesora.",
+      "titulo": "Confrontación teórica y con pares y/o docentes",
+      "objetivo": "Iluminar el problema con teoría pedagógica para evitar que la reflexión sea solo \"sentido común\".",
+      "actividad": "A partir del incidente crítico analizado en los talleres anteriores, cada estudiante deberá contrastar su experiencia con conceptos, teorías o autores relevantes de la literatura pedagógica y con los aportes de pares y/o docentes.\n\nEl propósito es responder a la pregunta:\n\n¿Cómo ayuda la teoría a comprender, reinterpretar y explicar lo que ocurrió en mi práctica?\n\nSe espera que el estudiante identifique conceptos que permitan comprender las causas del incidente, fundamentar decisiones pedagógicas y proyectar acciones de mejora.\n\nComo ejemplos: Si el problema fue la disciplina, se revisan textos breves sobre gestión de aula democrática. Si fue la apatía, sobre motivación intrínseca. Se busca que el docente diga: \"Ah, lo que me pasó se explica mediante este concepto\".",
+      "producto": "Mapa conceptual que vincula tu experiencia con 1 o 2 conceptos teóricos. El mapa no debe solo nombrar conceptos, sino explicar cómo la teoría ayuda a comprender lo ocurrido en la práctica. Debe incluir teoría relevante (no solo ideas generales), explicar tu caso usando la teoría para analizar y proponer acción docente\n\nUn buen mapa conceptual no solo muestra conceptos, sino que explica lo que ocurrió en la práctica.",
       "fecha_limite": null,
       "intentos_maximos": 3
     }
@@ -43,10 +43,10 @@
     "pk": 4,
     "fields": {
       "numero": 4,
-      "titulo": "Transformación de la práctica e innovación pedagógica",
-      "objetivo": "Provisional: diseñar una alternativa de intervención transformadora que responda al dilema detectado en la práctica.",
-      "actividad": "Provisional: propuesta de innovación y cambio (actuación mejorada y transformación).",
-      "producto": "Provisional: por definir según los documentos de la profesora.",
+      "titulo": "De la reflexión a la transformación de la práctica docente",
+      "objetivo": "Diseñar una intervención pedagógica transformada a partir del análisis de un incidente crítico, integrando los aprendizajes obtenidos durante el proceso reflexivo, los referentes teóricos estudiados y evidencias de la práctica, con el propósito de mejorar la toma de decisiones pedagógicas y fortalecer el desarrollo profesional docente.",
+      "actividad": "A partir del incidente crítico analizado en los talleres anteriores, deberán diseñar una intervención pedagógica transformada (incorporando los aprendizajes obtenidos desde la reflexión, el análisis crítico y la confrontación teórica).\n\nLa propuesta debe responder a la pregunta:\n\n¿Qué haría diferente si volviera a enfrentar esta situación y por qué?\n\nPara esto deberán justificar cada modificación utilizando fundamentos pedagógicos revisados durante la carrera.",
+      "producto": "Elaborar un Diseño de Intervención Pedagógica Transformada (DIPT), acompañado de una Matriz de Transformación Profesional, donde se evidencie cómo los aprendizajes obtenidos durante los talleres anteriores permiten proyectar modificaciones concretas en la práctica docente.",
       "fecha_limite": null,
       "intentos_maximos": 3
     }
