@@ -253,6 +253,27 @@ class SaludView(APIView):
         return Response({'estado': 'ok'})
 
 
+class InicioView(APIView):
+    """
+    GET /: presenta el servicio y dice dónde están la API, la salud y el admin.
+
+    Antes la raíz respondía "Not Found", y es lo primero que abre quien
+    visita la URL pública. Igual que `SaludView`, no pide credenciales.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({
+            'nombre': 'API de ReflexIA',
+            'estado': 'ok',
+            'api': '/api/',
+            'salud': '/api/salud/',
+            'admin': '/admin/',
+        })
+
+
 # ─────────────────────────────────────────────
 # Recursos
 # ─────────────────────────────────────────────

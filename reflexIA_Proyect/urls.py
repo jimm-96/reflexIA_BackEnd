@@ -17,7 +17,11 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 
+from reflexIA_App.views import InicioView
+
 urlpatterns = [
+    # Raíz pública: presenta el servicio (B-7).
+    path('', InicioView.as_view(), name='inicio'),
     path('admin/', admin.site.urls),
     path('api/', include('reflexIA_App.urls')),
     # Botón "Log in" de la API navegable de DRF (sesión de Django).
