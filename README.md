@@ -8,7 +8,9 @@ El proyecto completo tiene tres partes:
 2. **Backend** en Django: este repositorio.
 3. **Integración** entre ambos mediante la API: en curso para la EVA3. Ver [docs/integracion-y-despliegue.md](./docs/integracion-y-despliegue.md).
 
-> **Estado:** construcción de la EVA2 terminada (etapas 0 a 9 y formato uniforme de errores; ver [docs/plan-incremental.md](./docs/plan-incremental.md)). Los ocho recursos de la API están completos y protegidos: cada petición exige sesión, un correo activo en la whitelist y un rol permitido. **En curso (EVA3):** conexión con el frontend sin Firebase, MySQL, pruebas, despliegue y carga, según [docs/integracion-y-despliegue.md](./docs/integracion-y-despliegue.md).
+**URL pública:** **https://reflexia-backend.onrender.com** (Render, con la base en TiDB Cloud). La raíz `/` presenta el servicio; la API está en `/api/`. Detalle en [Producción](#producción-render--tidb).
+
+> **Estado:** construcción de la EVA2 terminada (etapas 0 a 9 y formato uniforme de errores; ver [docs/plan-incremental.md](./docs/plan-incremental.md)). Los ocho recursos de la API están completos y protegidos: cada petición exige sesión, un correo activo en la whitelist y un rol permitido. **EVA3:** MySQL, HTTPS y despliegue en Render listos, con los textos reales de los talleres y las preguntas del marco teórico cargados en producción. En curso: conexión con el frontend sin Firebase, pruebas de carga y despliegue del frontend, según [docs/integracion-y-despliegue.md](./docs/integracion-y-despliegue.md).
 
 ---
 
@@ -29,7 +31,8 @@ El proyecto completo tiene tres partes:
 reflexIA_BackEnd/
 ├── reflexIA_Proyect/     # Proyecto Django
 │   ├── settings.py       # Configuración (apps instaladas, idioma, base de datos)
-│   └── urls.py           # Rutas raíz: /admin/, /api/ y /api-auth/
+│   ├── tidb/             # Backend de base de datos para TiDB (columnas JSON sin valor por defecto)
+│   └── urls.py           # Rutas raíz: /, /admin/, /api/ y /api-auth/
 ├── reflexIA_App/         # Aplicación principal
 │   ├── models.py         # Modelos (tablas)
 │   ├── serializers.py    # Conversión de modelos a JSON
@@ -44,12 +47,15 @@ reflexIA_BackEnd/
 │   ├── tests.py          # Pruebas automáticas de datos y validaciones
 │   ├── tests_permisos.py # Pruebas automáticas de autenticación y permisos
 │   ├── tests_errores.py  # Pruebas automáticas del formato de errores
-│   ├── tests_configuracion.py # Pruebas de CORS y de la ruta de salud
+│   ├── tests_configuracion.py # Pruebas de la raíz, la salud, CORS, HTTPS y el backend de TiDB
 │   ├── tests_cuentas.py  # Pruebas de cuentas, cierre, vencimiento y bloqueo del login
 │   ├── tests_datos_iniciales.py # Pruebas de los fixtures
+│   ├── tests_impulsos.py # Pruebas de El Impulso y la protección de intentos (B-I2)
 │   ├── tests_respuestas.py # Pruebas de las respuestas de los formularios (B-10)
 │   └── fixtures/         # Datos iniciales: talleres, preguntas e innovaciones
 ├── docs/                 # Documentación
+├── datos_privados/       # Datos que no se suben a GitHub (preguntas reales); ignorada por Git
+├── build.sh              # Construcción en Render: dependencias, estáticos y migraciones
 ├── .env.example          # Plantilla de variables de entorno (copiar como .env)
 ├── manage.py
 └── requirements.txt
@@ -69,9 +75,10 @@ cd reflexIA_BackEnd
 
 * **En Windows (PowerShell):**
   ```powershell
-  python -m venv .venv
+  py -3.13 -m venv .venv
   .\.venv\Scripts\Activate.ps1
   ```
+  `py -3.13` asegura Python 3.13 aunque el `python` del sistema sea otra versión.
   Si PowerShell bloquea el script: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 * **En Linux / macOS:**
   ```bash
@@ -141,6 +148,7 @@ python manage.py runserver
 
 | Dirección | Qué hay |
 |---|---|
+| `http://127.0.0.1:8000/` | Presentación del servicio (JSON con las rutas principales) |
 | `http://127.0.0.1:8000/admin/` | Panel de administración de Django |
 | `http://127.0.0.1:8000/api/` | Raíz de la API (interfaz navegable de DRF) |
 
@@ -163,7 +171,7 @@ Las **preguntas reales** de la profesora tampoco van en el repositorio, que es p
 python manage.py test
 ```
 
-Catálogo de las 174 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+Catálogo de las 176 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
 
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
@@ -176,9 +184,67 @@ El superusuario del paso 7 puede hacer todo, sin rol de ReflexIA. Detalle en [do
 
 ---
 
+## Producción (Render + TiDB)
+
+| | |
+|---|---|
+| URL | https://reflexia-backend.onrender.com |
+| Servicio | Render, Web Service gratuito (Virginia). Tras 15 minutos sin visitas se duerme: la primera petición puede tardar cerca de un minuto. |
+| Base de datos | TiDB Cloud Starter (compatible con MySQL), base `reflexia`, con TLS |
+| Build Command | `./build.sh` (instala dependencias, `collectstatic` y `migrate`) |
+| Start Command | `gunicorn reflexIA_Proyect.wsgi:application` |
+| Health Check | `/api/salud/` |
+
+| Dirección | Qué hay |
+|---|---|
+| [`/`](https://reflexia-backend.onrender.com/) | Presentación del servicio (pública) |
+| [`/api/salud/`](https://reflexia-backend.onrender.com/api/salud/) | Salud (pública) |
+| [`/api/`](https://reflexia-backend.onrender.com/api/) | La API: pide sesión (`401` sin token) |
+| [`/admin/`](https://reflexia-backend.onrender.com/admin/) | Panel de administración |
+
+Por HTTP redirige a HTTPS (salvo `/api/salud/`) y envía HSTS por una hora.
+
+### Variables en Render
+
+Se cargan en **Environment** del servicio; los valores secretos no están en el repositorio.
+
+| Variable | Valor |
+|---|---|
+| `PYTHON_VERSION` | `3.13.17` (solo en Render) |
+| `DJANGO_SECRET_KEY` | Clave propia de producción, distinta de las locales |
+| `DJANGO_DEBUG` | `False` |
+| `DJANGO_ALLOWED_HOSTS` | `reflexia-backend.onrender.com` |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://reflexia-backend.onrender.com` |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173`; con F-9 se agrega la URL de Vercel |
+| `DB_ENGINE` | `tidb` |
+| `DB_NAME` | `reflexia` |
+| `DB_USER`, `DB_PASSWORD`, `DB_HOST` | Los del botón **Connect** del cluster de TiDB |
+| `DB_PORT` | `4000` |
+| `DB_SSL` | `True` |
+
+`TOKEN_HORAS`, `LOGIN_INTENTOS_MAXIMOS` y `LOGIN_BLOQUEO_MINUTOS` usan su valor por defecto. Si se regenera la contraseña de TiDB, hay que actualizar `DB_PASSWORD` en Render.
+
+### Publicar una versión nueva
+
+El servicio está conectado como repositorio público, así que **no se despliega solo**: después de cada merge a `main`, en Render → **Manual Deploy → Deploy latest commit**. `build.sh` aplica las migraciones nuevas; si algo falla, Render mantiene la versión anterior.
+
+### Cargar datos en producción
+
+Desde el computador, apuntando el `.env` a TiDB (con el bloque de TiDB de `.env.example` y los datos reales):
+
+```bash
+python manage.py loaddata talleres preguntas innovaciones   # primera vez
+python manage.py loaddata datos_privados/preguntas_reales.json  # preguntas reales (archivo que no está en GitHub)
+python manage.py createsuperuser
+```
+
+Luego volver el `.env` a MySQL. **No correr `python manage.py test` apuntando a TiDB.** La whitelist se carga a mano en `/admin/` de producción (paso 11).
+
+---
+
 ## Autenticación y permisos
 
-Todas las rutas de `/api/` (salvo `/api/salud/`) exigen, en este orden:
+Todas las rutas de `/api/` (salvo `/api/salud/`) exigen, en este orden (la raíz `/` también es pública):
 
 1. **Sesión iniciada:** un token (`Authorization: Token <token>`) o la sesión de Django. Sin ella, la API responde `401`.
 2. **Correo activo en la whitelist** (`/api/usuarios/`). Si no está o fue revocado, responde `403`.
@@ -193,6 +259,7 @@ Un estudiante solo ve y modifica sus propios registros, y no ve qué alternativa
 | POST | `/api/auth/salir/` | Cierra la sesión: borra el token. |
 | — | `/api-auth/login/` | Login de sesión para la API navegable. |
 | GET | `/api/salud/` | Devuelve `{"estado": "ok"}` si la API está en línea. **Pública**: no requiere sesión. La usan Render y las pruebas de carga. |
+| GET | `/` | Devuelve el nombre del servicio, `"estado": "ok"` y dónde están la API, la salud y el admin. **Pública**. |
 
 Quién puede hacer qué (**L** leer · **C** crear · **E** editar y eliminar):
 

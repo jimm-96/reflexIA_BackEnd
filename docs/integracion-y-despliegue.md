@@ -186,7 +186,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | B-Q1 | Endpoint `rendir`: el servidor corrige el cuestionario, con pruebas. | Estudiante 3 | D-2 | ⏳ | Issue #25 | |
 | B-I2 | Endpoint `impulsos` y protección de los intentos, con pruebas (incluida la invariante del borrador). | Estudiante 4 | D-2 | ✅ | `impulsos` (PR #41) · Issue #26 | Guarda el impulso completo (cambio anotado en #26). Hecho, con pruebas. |
 | B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | 👀 | `despliegue-render` (PR #42) · Issue #22 | Publicado en `https://reflexia-backend.onrender.com` con TiDB: HTTPS y HSTS, superusuario y datos iniciales cargados. Backend `reflexIA_Proyect.tidb` para la migración 0011. Con pruebas en `tests_configuracion.py`. |
-| B-7 | README del backend con URL pública y variables. | Estudiante 1 | B-6 | ⏳ | Issue #23 | |
+| B-7 | README del backend con URL pública y variables. | Estudiante 1 | B-6 | 👀 | `documentar-backend` · Issue #23 | README con la URL pública, la sección de producción (Render, variables, despliegue manual y carga de datos) y la raíz `/` pública, con pruebas en `tests_configuracion.py`. |
 | B-8 | Lectura de estudiantes para el profesor guía y resultado de la evaluación derivado de la nota, con pruebas. | Estudiante 4 | D-2 | ✅ | `estudiantes-docente` (PR #40) · Issue #27 | Endpoint y resultado desde la nota hechos, con pruebas. |
 | B-9 | Modelos para la estructura de talleres y los trabajos enviados a innovaciones. | Por asignar | D-2 | ⏳ | Issue #28 | |
 | B-10 | Guardar las respuestas de los formularios de cada taller (`Reflexion.respuestas`), con pruebas. | Estudiante 4 | B-I2 | 👀 | `respuestas-taller` · Issue #43 | Migración `0012`. Al integrar, desplegar en Render. Falta conectarlo en el frontend. |
@@ -214,7 +214,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | Issue reflexIA#51 | |
 | P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ⏳ | Issue reflexIA#52 | |
 | P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ⏳ | Issue reflexIA#53 | |
-| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 174 pruebas actuales (incluidas las de B-4, B-5, B-6, B-8, B-I2 y B-10). Faltan las de B-Q1, que agrega cada responsable. |
+| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 176 pruebas actuales (incluidas las de B-4, B-5, B-6, B-8, B-I2 y B-10). Faltan las de B-Q1, que agrega cada responsable. |
 | P-7 | `docs/pruebas.md` del frontend (catálogo completo). | Estudiante 2 (+ cada uno las suyas) | P-2 a P-5 | ⏳ | Issue reflexIA#54 | |
 
 ### Carga (sección 9)
@@ -647,6 +647,8 @@ El texto del impulso lo envía el navegador, así que podría alterarse. Se acep
 - `.env.example` actualizado.
 - `docs/pruebas.md` con el catálogo de pruebas (sección 8.1).
 
+**Resultado (30-11-2026).** El README tiene la URL pública y una sección "Producción (Render + TiDB)": configuración del servicio, variables de Render (sin valores secretos), despliegue manual tras cada merge y cómo cargar datos en TiDB, incluidas las preguntas reales de `datos_privados/`. `.env.example` ya traía todas las variables que lee `settings.py`. Además, la raíz `/` dejó de responder "Not Found": `InicioView` (pública, solo `GET`) devuelve el nombre del servicio y dónde están la API, la salud y el admin, con 2 pruebas en `InicioTests`.
+
 ---
 
 ### B-10. Respuestas de los formularios de cada taller (Estudiante 4)
@@ -754,7 +756,7 @@ El objetivo es un conjunto **documentado** en ambos lados, que cualquiera del eq
 
 ### 8.1 Backend (Django `TestCase`)
 
-Hay 174 pruebas en 8 archivos (`tests_respuestas.py`, `tests_impulsos.py`, `tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1.
+Hay 176 pruebas en 8 archivos (`tests_respuestas.py`, `tests_impulsos.py`, `tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1.
 
 ```bash
 python manage.py test                                     # todas
