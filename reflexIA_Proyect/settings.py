@@ -156,7 +156,9 @@ DB_ENGINE = config('DB_ENGINE', default='mysql')
 if DB_ENGINE in ('mysql', 'tidb'):
     DATABASES = {
         'default': {
-            'ENGINE': 'django_tidb' if DB_ENGINE == 'tidb' else 'django.db.backends.mysql',
+            # reflexIA_Proyect.tidb es django_tidb con un ajuste para Django 6.1
+            # (ver reflexIA_Proyect/tidb/base.py).
+            'ENGINE': 'reflexIA_Proyect.tidb' if DB_ENGINE == 'tidb' else 'django.db.backends.mysql',
             'NAME': config('DB_NAME'),
             'USER': config('DB_USER'),
             'PASSWORD': config('DB_PASSWORD'),
