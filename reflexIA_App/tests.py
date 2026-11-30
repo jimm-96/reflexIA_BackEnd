@@ -158,7 +158,6 @@ class EvaluacionApiTests(EtapasSeisYSieteTestCase):
             'estudiante': self.estudiante.pk,
             'taller': self.taller.pk,
             'nota': 6.0,
-            'resultado': 'approved',
         }
         payload.update(overrides)
         return payload
@@ -184,7 +183,7 @@ class EvaluacionApiTests(EtapasSeisYSieteTestCase):
 
         actualizada = self.client.patch(
             f'{self.endpoint}{evaluacion_id}/',
-            {'nota': 3.5, 'resultado': 'failed'},
+            {'nota': 3.5},
             format='json',
         )
         self.assertEqual(actualizada.status_code, 200, actualizada.data)
@@ -227,7 +226,7 @@ class EvaluacionApiTests(EtapasSeisYSieteTestCase):
             with self.subTest(nota=nota):
                 self.assertEqual(response.status_code, 400)
 
-    def test_rechaza_profesor_relaciones_inexistentes_resultado_invalido_y_duplicado(self):
+    def test_rechaza_profesor_relaciones_inexistentes_y_duplicado(self):
         payload = self.crear_payload()
         creada = self.client.post(self.endpoint, payload, format='json')
         self.assertEqual(creada.status_code, 201, creada.data)
@@ -236,7 +235,6 @@ class EvaluacionApiTests(EtapasSeisYSieteTestCase):
             self.crear_payload(estudiante=self.profesor.pk),
             self.crear_payload(estudiante=999999),
             self.crear_payload(taller=999999),
-            self.crear_payload(resultado='pending'),
             payload,
         )
         for invalid_payload in casos_invalidos:
@@ -249,7 +247,6 @@ class EvaluacionApiTests(EtapasSeisYSieteTestCase):
             estudiante=self.estudiante,
             taller=self.taller,
             nota=Decimal('6.0'),
-            resultado='approved',
         )
 
         self.estudiante.delete()
@@ -268,12 +265,50 @@ class EvaluacionApiTests(EtapasSeisYSieteTestCase):
             estudiante=estudiante,
             taller=taller,
             nota=Decimal('5.0'),
-            resultado='approved',
         )
 
         taller.delete()
 
         self.assertFalse(Evaluacion.objects.filter(pk=evaluacion.pk).exists())
+
+    def test_desde_4_0_queda_aprobado_y_bajo_4_0_reprobado(self):
+        for numero, (nota, esperado) in enumerate(((4.0, 'approved'), (3.9, 'failed')), start=2):
+            taller = Taller.objects.create(
+                numero=numero,
+                titulo=f'Taller {numero}',
+                objetivo='Objetivo',
+                actividad='Actividad',
+                producto='Producto',
+            )
+            response = self.client.post(
+                self.endpoint, self.crear_payload(taller=taller.pk, nota=nota), format='json',
+            )
+            with self.subTest(nota=nota):
+                self.assertEqual(response.status_code, 201, response.data)
+                self.assertEqual(response.data['resultado'], esperado)
+
+    def test_ignora_el_resultado_enviado(self):
+        creada = self.client.post(
+            self.endpoint, self.crear_payload(nota=2.0, resultado='approved'), format='json',
+        )
+        self.assertEqual(creada.status_code, 201, creada.data)
+        self.assertEqual(creada.data['resultado'], 'failed')
+
+        corregida = self.client.patch(
+            f'{self.endpoint}{creada.data["id"]}/', {'resultado': 'approved'}, format='json',
+        )
+        self.assertEqual(corregida.data['resultado'], 'failed')
+
+    def test_guardar_solo_la_nota_actualiza_el_resultado(self):
+        evaluacion = Evaluacion.objects.create(
+            estudiante=self.estudiante, taller=self.taller, nota=Decimal('2.0'),
+        )
+        evaluacion.nota = Decimal('5.0')
+
+        evaluacion.save(update_fields=['nota'])
+
+        evaluacion.refresh_from_db()
+        self.assertEqual(evaluacion.resultado, 'approved')
 
 
 class EtapasSeisYSieteAdminTests(TestCase):
@@ -286,6 +321,7 @@ class EtapasSeisYSieteAdminTests(TestCase):
         self.assertIn('estado', retroalimentacion_admin.list_filter)
         self.assertIn('resultado', evaluacion_admin.list_filter)
         self.assertIn('fecha', evaluacion_admin.readonly_fields)
+        self.assertIn('resultado', evaluacion_admin.readonly_fields)
 
     def test_formulario_admin_filtra_rol_y_exhibe_campos_de_fecha_solo_lectura(self):
         User = get_user_model()

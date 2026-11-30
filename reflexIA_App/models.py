@@ -332,6 +332,8 @@ class Evaluacion(models.Model):
 
     NOTA_MINIMA = Decimal('1.0')
     NOTA_MAXIMA = Decimal('7.0')
+    # Desde esta nota el taller queda aprobado (tarea B-8).
+    NOTA_APROBACION = Decimal('4.0')
 
     estudiante = models.ForeignKey(
         UsuarioAutorizado,
@@ -363,6 +365,16 @@ class Evaluacion(models.Model):
                 violation_error_message='Este estudiante ya tiene una evaluación en este taller.',
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        # El resultado sale siempre de la nota, venga de la API o de /admin/:
+        # así nunca se contradicen.
+        self.resultado = 'approved' if self.nota >= self.NOTA_APROBACION else 'failed'
+        # Si solo se guardan algunos campos y va la nota, va también el resultado.
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None and 'nota' in update_fields:
+            kwargs['update_fields'] = {*update_fields, 'resultado'}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return (

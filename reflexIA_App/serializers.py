@@ -46,6 +46,19 @@ class UsuarioAutorizadoSerializer(serializers.ModelSerializer):
         return correo
 
 
+class EstudianteSerializer(serializers.ModelSerializer):
+    """
+    Estudiante tal como lo ve el profesor guía (tarea B-8).
+
+    Solo entrega lo que necesita el panel docente: no muestra el rol, el
+    estado ni las fechas de la whitelist, que son del administrador.
+    """
+
+    class Meta:
+        model = UsuarioAutorizado
+        fields = ('id', 'correo', 'nombre')
+
+
 class TallerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Taller
@@ -220,7 +233,9 @@ class EvaluacionSerializer(serializers.ModelSerializer):
             'resultado',
             'fecha',
         )
-        read_only_fields = ('fecha',)
+        # `resultado` lo calcula el modelo desde la nota: si llega en la
+        # petición, se ignora.
+        read_only_fields = ('resultado', 'fecha')
         extra_kwargs = {
             'estudiante': {
                 'error_messages': {

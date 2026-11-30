@@ -42,6 +42,7 @@ Sigue la matriz del frontend (`reflexIA/docs/especificacion/03-actores-y-permiso
 | Recurso | Estudiante (`student`) | Profesor guía (`teacher`) | Administrador (`admin`) |
 |---|---|---|---|
 | `/api/usuarios/` (whitelist) | — | — | L C E |
+| `/api/estudiantes/` | — | L | — |
 | `/api/talleres/` | L | L C E | — |
 | `/api/preguntas/` | L (solo activas, **sin** `es_correcta`) | L C E | — |
 | `/api/intentos-cuestionario/` | L C (solo los suyos) | L | — |
@@ -203,6 +204,6 @@ El proyecto dejó Firebase (27-11-2026): el frontend inicia sesión con este mis
 
 - ~~Cuentas y sesiones (B-4) y CORS (B-3).~~ **Resueltos:** ver [Cuentas y sesiones](#cuentas-y-sesiones-tarea-b-4) y el PR #17.
 - **Activación de la cuenta por correo (CAM-05):** hoy el administrador pone la contraseña en `/admin/`. Requiere configurar un servicio de correo.
-- **Lectura de estudiantes para el profesor guía (tarea B-8):** hoy `/api/usuarios/` es solo del administrador.
+- ~~Lectura de estudiantes para el profesor guía (B-8).~~ **Resuelto:** `/api/estudiantes/`, de solo lectura; `/api/usuarios/` sigue siendo solo del administrador.
 - **Permisos por campo (tarea B-I2):** hoy el estudiante puede editar cualquier campo de su reflexión, incluido `estado`. Que solo pueda pasarla de `draft` a `submitted`, y que el profesor la marque como revisada, son reglas de negocio de esa tarea, junto con que `intentos_usados` sea de solo lectura y que el estudiante no pueda eliminar su reflexión.
 - **Auditoría (RN-04, GAP-08):** no se registra quién hizo cada cambio.
