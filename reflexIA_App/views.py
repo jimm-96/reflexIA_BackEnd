@@ -336,6 +336,32 @@ class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
     roles_edicion = {ESTUDIANTE}
     mensaje_ajeno = 'Solo puedes escribir tus propias reflexiones.'
 
+    # Reglas del estudiante (tarea B-I2): sin ellas podría saltarse el
+    # límite de intentos o marcar su reflexión como revisada.
+
+    def perform_create(self, serializer):
+        if self.es_estudiante() and serializer.validated_data.get('estado', 'draft') != 'draft':
+            raise ValidationError({'estado': ['Una reflexión nueva parte como borrador.']})
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer):
+        if self.es_estudiante():
+            actual = serializer.instance
+            nuevo = serializer.validated_data.get('estado', actual.estado)
+            if nuevo != actual.estado and (actual.estado, nuevo) != ('draft', 'submitted'):
+                raise ValidationError({'estado': ['Solo puedes enviar un borrador.']})
+            # Mover la reflexión a otro taller dejaría crear una nueva en el
+            # original, con los intentos en cero.
+            if serializer.validated_data.get('taller', actual.taller) != actual.taller:
+                raise ValidationError({'taller': ['No puedes cambiar el taller de una reflexión.']})
+        super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        # Eliminarla borraría sus impulsos y devolvería los intentos.
+        if self.es_estudiante():
+            raise PermissionDenied('No puedes eliminar tus reflexiones.')
+        instance.delete()
+
     # Permisos propios: sin ellos, una acción extra usaría `roles_lectura`
     # y el profesor guía también podría pedir impulsos.
     @action(detail=True, methods=['post'], permission_classes=[EstaEnWhitelist, EsEstudiante])

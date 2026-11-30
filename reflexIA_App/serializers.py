@@ -170,7 +170,8 @@ class ReflexionSerializer(serializers.ModelSerializer):
             'fecha_creacion',
             'fecha_actualizacion',
         )
-        read_only_fields = ('fecha_creacion', 'fecha_actualizacion')
+        # `intentos_usados` solo cambia con POST .../impulsos/ (tarea B-I2).
+        read_only_fields = ('intentos_usados', 'fecha_creacion', 'fecha_actualizacion')
         extra_kwargs = {
             # Igual que en los intentos: un profesor existe, pero no puede
             # tener reflexiones.
