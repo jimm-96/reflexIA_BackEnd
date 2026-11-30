@@ -102,3 +102,15 @@ class PermisoPorRol(BasePermission):
             # Acciones que no son de un ViewSet (por ejemplo OPTIONS): solo lectura.
             roles = getattr(view, 'roles_lectura', set())
         return usuario.rol in roles
+
+
+class EsEstudiante(BasePermission):
+    """Solo el rol estudiante (acciones propias, como pedir un impulso)."""
+
+    message = 'Tu rol no tiene permiso para realizar esta acción.'
+
+    def has_permission(self, request, view):
+        if es_superusuario(request):
+            return True
+        usuario = obtener_usuario_reflexia(request)
+        return usuario is not None and usuario.rol == 'student'

@@ -187,6 +187,63 @@ class UsuariosPermisosTests(PermisosTestCase):
         self.assertEqual(response.status_code, 201)
 
 
+class EstudiantesPermisosTests(PermisosTestCase):
+    """Lista de estudiantes para el profesor guía (tarea B-8)."""
+
+    endpoint = '/api/estudiantes/'
+
+    def test_profesor_lista_solo_estudiantes_activos(self):
+        UsuarioAutorizado.objects.create(correo='revocado@ucen.cl', estado='revoked')
+
+        response = self.cliente(self.profesor).get(self.endpoint)
+
+        self.assertEqual(response.status_code, 200)
+        # Ni el revocado, ni el profesor, ni el administrador aparecen.
+        correos = [estudiante['correo'] for estudiante in response.data]
+        self.assertEqual(correos, ['estudiante@ucen.cl', 'otro@ucen.cl'])
+
+    def test_solo_entrega_id_correo_y_nombre(self):
+        response = self.cliente(self.profesor).get(f'{self.endpoint}{self.estudiante.pk}/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data,
+            {'id': self.estudiante.pk, 'correo': 'estudiante@ucen.cl', 'nombre': ''},
+        )
+
+    def test_el_detalle_de_alguien_que_no_es_estudiante_responde_404(self):
+        response = self.cliente(self.profesor).get(f'{self.endpoint}{self.administrador.pk}/')
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_estudiante_y_administrador_no_acceden(self):
+        for usuario in (self.estudiante, self.administrador):
+            with self.subTest(rol=usuario.rol):
+                self.assertEqual(self.cliente(usuario).get(self.endpoint).status_code, 403)
+
+    def intentar_escribir(self, cliente):
+        """Códigos de respuesta al intentar crear, modificar y eliminar."""
+        detalle = f'{self.endpoint}{self.estudiante.pk}/'
+        return [
+            cliente.post(self.endpoint, {'correo': 'nuevo@ucen.cl'}, format='json').status_code,
+            cliente.patch(detalle, {'nombre': 'X'}, format='json').status_code,
+            cliente.delete(detalle).status_code,
+        ]
+
+    def test_el_profesor_no_puede_escribir(self):
+        self.assertEqual(self.intentar_escribir(self.cliente(self.profesor)), [403, 403, 403])
+        self.assertTrue(UsuarioAutorizado.objects.filter(pk=self.estudiante.pk).exists())
+
+    def test_ni_un_superusuario_escribe_por_esta_ruta(self):
+        cliente = APIClient()
+        cliente.force_authenticate(
+            user=crear_cuenta('root@ucen.cl', is_superuser=True, is_staff=True),
+        )
+
+        self.assertEqual(self.intentar_escribir(cliente), [405, 405, 405])
+        self.assertTrue(UsuarioAutorizado.objects.filter(pk=self.estudiante.pk).exists())
+
+
 class TalleresPermisosTests(PermisosTestCase):
     endpoint = '/api/talleres/'
     payload = {
@@ -384,7 +441,6 @@ class EvaluacionesPermisosTests(PermisosTestCase):
             'estudiante': self.estudiante.pk,
             'taller': self.taller.pk,
             'nota': 7.0,
-            'resultado': 'approved',
         }
 
     def test_solo_el_profesor_pone_notas(self):
@@ -396,10 +452,10 @@ class EvaluacionesPermisosTests(PermisosTestCase):
 
     def test_estudiante_solo_ve_sus_notas(self):
         Evaluacion.objects.create(
-            estudiante=self.estudiante, taller=self.taller, nota=Decimal('6.0'), resultado='approved',
+            estudiante=self.estudiante, taller=self.taller, nota=Decimal('6.0'),
         )
         Evaluacion.objects.create(
-            estudiante=self.otro_estudiante, taller=self.taller, nota=Decimal('3.0'), resultado='failed',
+            estudiante=self.otro_estudiante, taller=self.taller, nota=Decimal('3.0'),
         )
 
         lista = self.cliente(self.estudiante).get(self.endpoint)

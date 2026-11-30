@@ -42,10 +42,12 @@ Sigue la matriz del frontend (`reflexIA/docs/especificacion/03-actores-y-permiso
 | Recurso | Estudiante (`student`) | Profesor guía (`teacher`) | Administrador (`admin`) |
 |---|---|---|---|
 | `/api/usuarios/` (whitelist) | — | — | L C E |
+| `/api/estudiantes/` | — | L | — |
 | `/api/talleres/` | L | L C E | — |
 | `/api/preguntas/` | L (solo activas, **sin** `es_correcta`) | L C E | — |
 | `/api/intentos-cuestionario/` | L C (solo los suyos) | L | — |
-| `/api/reflexiones/` | L C E (solo las suyas) | L | — |
+| `/api/reflexiones/` | L C E (solo las suyas, **sin eliminar**) | L | — |
+| `/api/reflexiones/<id>/impulsos/` | C (solo las suyas) | — | — |
 | `/api/retroalimentaciones/` | L (solo las de sus reflexiones) | L C E | — |
 | `/api/evaluaciones/` | L (solo las suyas) | L C E | — |
 | `/api/innovaciones/` | L (solo publicadas) | L C E | — |
@@ -203,6 +205,6 @@ El proyecto dejó Firebase (27-11-2026): el frontend inicia sesión con este mis
 
 - ~~Cuentas y sesiones (B-4) y CORS (B-3).~~ **Resueltos:** ver [Cuentas y sesiones](#cuentas-y-sesiones-tarea-b-4) y el PR #17.
 - **Activación de la cuenta por correo (CAM-05):** hoy el administrador pone la contraseña en `/admin/`. Requiere configurar un servicio de correo.
-- **Lectura de estudiantes para el profesor guía (tarea B-8):** hoy `/api/usuarios/` es solo del administrador.
-- **Permisos por campo (tarea B-I2):** hoy el estudiante puede editar cualquier campo de su reflexión, incluido `estado`. Que solo pueda pasarla de `draft` a `submitted`, y que el profesor la marque como revisada, son reglas de negocio de esa tarea, junto con que `intentos_usados` sea de solo lectura y que el estudiante no pueda eliminar su reflexión.
+- ~~Lectura de estudiantes para el profesor guía (B-8).~~ **Resuelto:** `/api/estudiantes/`, de solo lectura; `/api/usuarios/` sigue siendo solo del administrador.
+- ~~Permisos por campo (B-I2).~~ **Resuelto:** `intentos_usados` es de solo lectura y el estudiante no elimina reflexiones, no cambia su taller y solo las pasa de `draft` a `submitted`. Marcarlas como `reviewed` sigue sin endpoint para el profesor guía.
 - **Auditoría (RN-04, GAP-08):** no se registra quién hizo cada cambio.

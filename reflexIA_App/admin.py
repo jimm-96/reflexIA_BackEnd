@@ -86,6 +86,8 @@ class RetroalimentacionAdmin(admin.ModelAdmin):
     list_display = ('reflexion', 'estado')
     list_filter = ('estado',)
     search_fields = ('reflexion__estudiante__correo', 'reflexion__taller__titulo')
+    # Los datos del impulso se muestran, pero no se editan a mano.
+    readonly_fields = ('detalle_ia', 'revision_docente', 'relato', 'numero_intento', 'fecha')
     list_select_related = ('reflexion', 'reflexion__estudiante', 'reflexion__taller')
 
 
@@ -94,7 +96,8 @@ class EvaluacionAdmin(admin.ModelAdmin):
     list_display = ('estudiante', 'taller', 'nota', 'resultado', 'fecha')
     list_filter = ('resultado', 'taller')
     search_fields = ('estudiante__correo', 'estudiante__nombre', 'taller__titulo')
-    readonly_fields = ('fecha',)
+    # El resultado se calcula desde la nota: se muestra, pero no se edita.
+    readonly_fields = ('resultado', 'fecha')
     list_select_related = ('estudiante', 'taller')
 
 

@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **125 pruebas en 6 archivos, todas pasan.**
+Al cierre de este documento: **155 pruebas en 7 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -41,19 +41,20 @@ Al cierre de este documento: **125 pruebas en 6 archivos, todas pasan.**
 
 | Archivo | Qué cubre | Pruebas | Tarea |
 |---|---|---|---|
-| [`tests_permisos.py`](#tests_permisospy-autenticación-y-permisos-por-rol) | Autenticación y permisos por rol | 31 | etapa 9 |
+| [`tests_permisos.py`](#tests_permisospy-autenticación-y-permisos-por-rol) | Autenticación y permisos por rol | 37 | etapa 9 y B-8 |
 | [`tests_cuentas.py`](#tests_cuentaspy-cuentas-y-sesiones) | Cuentas y sesiones | 28 | B-4 |
 | [`tests_errores.py`](#tests_errorespy-formato-uniforme-de-errores) | Formato uniforme de errores | 20 | etapa 10 |
 | [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (salud y CORS) | 8 | B-3 |
-| [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 31 | etapas 6 a 8 y DEC-15 |
+| [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 7 | B-5 |
-| **Total** | 27 unitarias y 98 de integración | **125** | |
+| [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso y protección de los intentos | 17 | B-I2 |
+| **Total** | 32 unitarias y 123 de integración | **155** | |
 
 ---
 
 ## `tests_permisos.py`: Autenticación y permisos por rol
 
-Cada petición exige sesión, un correo activo en la whitelist y un rol permitido (RN-01, RN-02). Las clases parten con un usuario de cada rol, cada uno con su cuenta de Django y su token. **31 pruebas.** Tarea: etapa 9.
+Cada petición exige sesión, un correo activo en la whitelist y un rol permitido (RN-01, RN-02). Las clases parten con un usuario de cada rol, cada uno con su cuenta de Django y su token. **37 pruebas.** Tarea: etapa 9 y B-8.
 
 ```bash
 python manage.py test reflexIA_App.tests_permisos
@@ -90,6 +91,19 @@ Sesión y whitelist. Comando: `python manage.py test reflexIA_App.tests_permisos
 | Prueba | Tipo | Qué verifica |
 |---|---|---|
 | `test_solo_el_administrador_gestiona_la_whitelist` | Integración | Solo el administrador gestiona la whitelist; el estudiante y el profesor reciben 403. |
+
+### `EstudiantesPermisosTests`
+
+`/api/estudiantes/` (B-8). Comando: `python manage.py test reflexIA_App.tests_permisos.EstudiantesPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_profesor_lista_solo_estudiantes_activos` | Integración | El profesor guía ve solo a los estudiantes activos. |
+| `test_solo_entrega_id_correo_y_nombre` | Integración | No expone el rol, el estado ni las fechas de la whitelist. |
+| `test_el_detalle_de_alguien_que_no_es_estudiante_responde_404` | Integración | Pedir a un administrador por esta ruta responde 404. |
+| `test_estudiante_y_administrador_no_acceden` | Integración | El estudiante y el administrador reciben 403. |
+| `test_el_profesor_no_puede_escribir` | Integración | El profesor no puede crear, modificar ni eliminar (403). |
+| `test_ni_un_superusuario_escribe_por_esta_ruta` | Integración | La ruta es de solo lectura incluso para un superusuario (405). |
 
 ### `TalleresPermisosTests`
 
@@ -305,7 +319,7 @@ CORS (`django-cors-headers`). Comando: `python manage.py test reflexIA_App.tests
 
 ## `tests.py`: Datos y validaciones
 
-Modelos, API y panel de administración de cada recurso. Usan un superusuario porque prueban datos y no permisos (los permisos están en `tests_permisos.py`). **31 pruebas.** Tarea: etapas 6 a 8 y DEC-15.
+Modelos, API y panel de administración de cada recurso. Usan un superusuario porque prueban datos y no permisos (los permisos están en `tests_permisos.py`). **38 pruebas.** Tarea: etapas 6 a 8, DEC-15, B-8 y B-I2.
 
 ```bash
 python manage.py test reflexIA_App.tests
@@ -321,6 +335,17 @@ python manage.py test reflexIA_App.tests
 | `test_rechaza_reflexion_inexistente_estado_invalido_y_propuesta_ausente` | Integración | Rechaza una reflexión inexistente, un estado inválido y la falta de propuesta de la IA. |
 | `test_eliminar_reflexion_elimina_su_retroalimentacion` | Unitaria | Eliminar la reflexión elimina su retroalimentación. |
 
+### `RetroalimentacionModeloTests`
+
+Campos del impulso completo (B-I2). Comando: `python manage.py test reflexIA_App.tests.RetroalimentacionModeloTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_los_campos_del_impulso_son_opcionales` | Unitaria | Una retroalimentación sin impulso sigue siendo válida. |
+| `test_guarda_el_impulso_completo` | Unitaria | Guarda el detalle, el relato y el número de intento. |
+| `test_no_repite_el_numero_de_intento_en_una_reflexion` | Unitaria | No hay dos impulsos con el mismo intento en una reflexión. |
+| `test_rechaza_un_numero_de_intento_fuera_de_rango` | Unitaria | El intento va de 1 a 3. |
+
 ### `EvaluacionApiTests`
 
 `/api/evaluaciones/`. Comando: `python manage.py test reflexIA_App.tests.EvaluacionApiTests`
@@ -329,8 +354,11 @@ python manage.py test reflexIA_App.tests
 |---|---|---|
 | `test_crud_devuelve_nota_numerica_y_relaciones` | Integración | Crear, listar, ver, modificar y eliminar; la nota sale como número. |
 | `test_acepta_limites_de_nota_y_rechaza_valores_fuera_de_rango_o_precision` | Integración | Acepta 1,0 y 7,0; rechaza 0,9, 7,1 y más de un decimal. |
-| `test_rechaza_profesor_relaciones_inexistentes_resultado_invalido_y_duplicado` | Integración | Rechaza un profesor como estudiante, referencias inexistentes, un resultado inválido y una nota repetida. |
+| `test_rechaza_profesor_relaciones_inexistentes_y_duplicado` | Integración | Rechaza un profesor como estudiante, referencias inexistentes y una nota repetida. |
 | `test_eliminar_estudiante_o_taller_elimina_evaluacion` | Unitaria | Eliminar el estudiante o el taller elimina la evaluación. |
+| `test_desde_4_0_queda_aprobado_y_bajo_4_0_reprobado` | Integración | 4,0 aprueba y 3,9 reprueba. |
+| `test_ignora_el_resultado_enviado` | Integración | El resultado sale de la nota aunque la petición diga otra cosa. |
+| `test_guardar_solo_la_nota_actualiza_el_resultado` | Unitaria | Guardar solo la nota también guarda el resultado. |
 
 ### `EtapasSeisYSieteAdminTests`
 
@@ -457,6 +485,54 @@ Comando: `python manage.py test reflexIA_App.tests_datos_iniciales.LoaddataTests
 
 ---
 
+## `tests_impulsos.py`: El Impulso y protección de intentos
+
+`POST /api/reflexiones/<id>/impulsos/` y las reglas que impiden saltarse el límite de intentos. **17 pruebas.** Tarea: B-I2.
+
+```bash
+python manage.py test reflexIA_App.tests_impulsos
+```
+
+### `ImpulsoDescuentoTests`
+
+Descuento y límite. Comando: `python manage.py test reflexIA_App.tests_impulsos.ImpulsoDescuentoTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_pedir_un_impulso_lo_guarda_y_descuenta_un_intento` | Integración | Guarda el impulso y suma un intento. |
+| `test_guarda_una_copia_del_relato` | Integración | El relato guardado no cambia si después se edita la reflexión. |
+| `test_rechaza_pedir_mas_impulsos_que_el_limite_del_taller` | Integración | Al llegar al límite responde 400 y no descuenta. |
+| `test_guardar_un_borrador_nunca_descuenta_intentos` | Integración | Invariante de HU-03. |
+| `test_un_impulso_mal_formado_no_descuenta` | Integración | Un formato inválido responde 400 sin gastar intentos. |
+
+### `ImpulsoPermisosTests`
+
+Quién pide y qué se ve. Comando: `python manage.py test reflexIA_App.tests_impulsos.ImpulsoPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_otro_estudiante_recibe_404` | Integración | No se pide sobre la reflexión de otro. |
+| `test_profesor_y_administrador_no_piden_impulsos` | Integración | Reciben 403. |
+| `test_el_estudiante_no_recibe_la_nota_sugerida_ni_la_rubrica` | Integración | Solo el profesor las ve. |
+| `test_el_estudiante_ve_la_revision_solo_cuando_esta_validada` | Integración | Un borrador de revisión no se muestra. |
+| `test_el_profesor_no_modifica_la_propuesta_original` | Integración | La propuesta de la IA queda para auditar. |
+
+### `ProteccionDeIntentosTests`
+
+Formas de saltarse el límite. Comando: `python manage.py test reflexIA_App.tests_impulsos.ProteccionDeIntentosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_el_estudiante_no_reinicia_sus_intentos` | Integración | Enviar `intentos_usados` se ignora al editar. |
+| `test_una_reflexion_nueva_no_trae_intentos_usados` | Integración | También se ignora al crear. |
+| `test_el_estudiante_no_elimina_reflexiones` | Integración | Responde 403. |
+| `test_el_estudiante_envia_su_borrador` | Integración | Puede pasar de `draft` a `submitted`. |
+| `test_el_estudiante_no_hace_otros_cambios_de_estado` | Integración | Los demás cambios responden 400. |
+| `test_una_reflexion_nueva_parte_como_borrador` | Integración | No puede nacer enviada ni revisada. |
+| `test_el_estudiante_no_cambia_el_taller` | Integración | No puede liberar un taller para reiniciar intentos. |
+
+---
+
 ## Pendientes
 
 Pruebas que se agregan con las tareas que faltan. Al terminar cada una, su responsable agrega aquí su sección y actualiza el total y el resumen.
@@ -464,8 +540,6 @@ Pruebas que se agregan con las tareas que faltan. Al terminar cada una, su respo
 | Tarea | Qué deben probar | Responsable |
 |---|---|---|
 | B-Q1 | `POST /api/intentos-cuestionario/rendir/`: el servidor corrige las respuestas, calcula la nota con el tope del bloque, numera el intento y rechaza un envío tras aprobar o tras 9 intentos. | Estudiante 3 |
-| B-I2 | Pedir un impulso descuenta un intento y guardar un borrador no; rechaza un impulso sin intentos disponibles. | Estudiante 4 |
-| B-8 | `/api/estudiantes/`: el profesor guía ve a sus estudiantes; el estudiante no ve a otros. | Estudiante 4 |
 
 ---
 
