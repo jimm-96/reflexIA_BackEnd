@@ -32,6 +32,7 @@ from .permissions import (
     obtener_usuario_reflexia,
 )
 from .serializers import (
+    EstudianteSerializer,
     EvaluacionSerializer,
     InnovacionSerializer,
     IntentoCuestionarioSerializer,
@@ -260,6 +261,16 @@ class UsuarioAutorizadoViewSet(ViewSetConRoles):
     roles_lectura = {ADMINISTRADOR}
     roles_creacion = {ADMINISTRADOR}
     roles_edicion = {ADMINISTRADOR}
+
+
+class EstudianteViewSet(ViewSetConRoles):
+    # El profesor guía ve a todos los estudiantes activos, también a los que
+    # aún no tienen actividad (panel docente, tarea B-8). Es de solo lectura:
+    # la whitelist se sigue gestionando en /api/usuarios/.
+    queryset = UsuarioAutorizado.objects.filter(rol='student', estado='active')
+    serializer_class = EstudianteSerializer
+    http_method_names = ['get', 'head', 'options']
+    roles_lectura = {PROFESOR}
 
 
 class TallerViewSet(ViewSetConRoles):

@@ -5,6 +5,8 @@ from . import views
 
 router = DefaultRouter()
 router.register(r'usuarios', views.UsuarioAutorizadoViewSet)
+# Usa el mismo modelo que `usuarios`: necesita su propio nombre de ruta.
+router.register(r'estudiantes', views.EstudianteViewSet, basename='estudiante')
 router.register(r'talleres', views.TallerViewSet)
 router.register(r'preguntas', views.PreguntaTeoricaViewSet)
 router.register(r'intentos-cuestionario', views.IntentoCuestionarioViewSet)

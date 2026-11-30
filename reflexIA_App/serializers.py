@@ -46,6 +46,19 @@ class UsuarioAutorizadoSerializer(serializers.ModelSerializer):
         return correo
 
 
+class EstudianteSerializer(serializers.ModelSerializer):
+    """
+    Estudiante tal como lo ve el profesor guía (tarea B-8).
+
+    Solo entrega lo que necesita el panel docente: no muestra el rol, el
+    estado ni las fechas de la whitelist, que son del administrador.
+    """
+
+    class Meta:
+        model = UsuarioAutorizado
+        fields = ('id', 'correo', 'nombre')
+
+
 class TallerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Taller
