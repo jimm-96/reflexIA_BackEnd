@@ -58,6 +58,14 @@ class TalleresFixtureTests(TestCase):
                 self.assertIsNone(taller.fecha_limite)
                 self.assertEqual(taller.intentos_maximos, Taller.INTENTOS_POR_DEFECTO)
 
+    def test_ningun_texto_es_provisional(self):
+        # Los textos salen de los documentos de la profesora: no queda
+        # ninguno de los provisionales de la primera versión del fixture.
+        for taller in Taller.objects.all():
+            for campo in ('titulo', 'objetivo', 'actividad', 'producto'):
+                with self.subTest(taller=taller.numero, campo=campo):
+                    self.assertNotIn('Provisional', getattr(taller, campo))
+
 
 class PreguntasFixtureTests(TestCase):
     fixtures = ['preguntas']
