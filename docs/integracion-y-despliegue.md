@@ -185,7 +185,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | B-I2 | Endpoint `impulsos` y protección de los intentos, con pruebas (incluida la invariante del borrador). | Estudiante 4 | D-2 | ⏳ | Issue #26 | |
 | B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | ⏳ | Issue #22 | |
 | B-7 | README del backend con URL pública y variables. | Estudiante 1 | B-6 | ⏳ | Issue #23 | |
-| B-8 | Lectura de estudiantes para el profesor guía y resultado de la evaluación derivado de la nota, con pruebas. | Estudiante 4 | D-2 | ⏳ | Issue #27 | |
+| B-8 | Lectura de estudiantes para el profesor guía y resultado de la evaluación derivado de la nota, con pruebas. | Estudiante 4 | D-2 | 🔄 | `estudiantes-docente` · Issue #27 | Endpoint y resultado desde la nota hechos, con pruebas. |
 | B-9 | Modelos para la estructura de talleres y los trabajos enviados a innovaciones. | Por asignar | D-2 | ⏳ | Issue #28 | |
 
 ### Frontend (sección 6)
@@ -211,7 +211,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | Issue reflexIA#51 | |
 | P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ⏳ | Issue reflexIA#52 | |
 | P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ⏳ | Issue reflexIA#53 | |
-| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 125 pruebas actuales (incluidas las de B-4 y B-5). Faltan las de B-Q1, B-I2 y B-8, que agrega cada responsable. |
+| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 134 pruebas actuales (incluidas las de B-4, B-5 y B-8). Faltan las de B-Q1 y B-I2, que agrega cada responsable. |
 | P-7 | `docs/pruebas.md` del frontend (catálogo completo). | Estudiante 2 (+ cada uno las suyas) | P-2 a P-5 | ⏳ | Issue reflexIA#54 | |
 
 ### Carga (sección 9)
@@ -724,7 +724,7 @@ El objetivo es un conjunto **documentado** en ambos lados, que cualquiera del eq
 
 ### 8.1 Backend (Django `TestCase`)
 
-Hay 125 pruebas en 6 archivos (`tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1, B-I2 y B-8.
+Hay 134 pruebas en 6 archivos (`tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1 y B-I2.
 
 ```bash
 python manage.py test                                     # todas

@@ -160,7 +160,7 @@ Si esos ids ya existen, `loaddata` los sobrescribe. La whitelist no va en un fix
 python manage.py test
 ```
 
-Catálogo de las 125 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+Catálogo de las 134 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
 
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
@@ -402,7 +402,7 @@ Nota y resultado oficial de un estudiante en un taller (HU-02, panel docente).
 | GET | `/api/evaluaciones/` | Lista las evaluaciones |
 | POST | `/api/evaluaciones/` | Registra una evaluación |
 | GET | `/api/evaluaciones/<id>/` | Muestra una evaluación |
-| PUT / PATCH | `/api/evaluaciones/<id>/` | Modifica la nota o el resultado |
+| PUT / PATCH | `/api/evaluaciones/<id>/` | Modifica la nota (el resultado se recalcula) |
 | DELETE | `/api/evaluaciones/<id>/` | Elimina una evaluación |
 
 * **Payload esperado (JSON):**
@@ -410,13 +410,15 @@ Nota y resultado oficial de un estudiante en un taller (HU-02, panel docente).
   {
     "estudiante": 1,
     "taller": 1,
-    "nota": 6.0,
-    "resultado": "approved"
+    "nota": 6.0
   }
   ```
-* **Respuesta:** incluye `correo_estudiante`, `numero_taller` y `fecha`; son de solo lectura.
-* **Valores permitidos:** `resultado` = `approved` (aprobado) o `failed` (reprobado).
-* **Validaciones:** el estudiante debe tener rol `student`; la nota va de 1.0 a 7.0, con un decimal; existe una sola evaluación por estudiante y taller. La regla que deriva el resultado a partir de la nota se incorporará en la tarea B-8.
+* **Respuesta:** incluye `correo_estudiante`, `numero_taller`, `resultado` y `fecha`; son de solo lectura.
+* **Resultado:** lo calcula el servidor desde la nota; si se envía, se ignora.
+* **Valores posibles:** `resultado` = `approved` (aprobado) o `failed` (reprobado).
+* **Validaciones:** el estudiante debe tener rol `student`; la nota va de 1.0 a 7.0, con un decimal; existe una sola evaluación por estudiante y taller. Desde 4,0 queda aprobado.
+
+**Estudiantes (`/api/estudiantes/`).** Lista de solo lectura para el profesor guía (panel docente): los usuarios activos con rol `student`, con `id`, `correo` y `nombre`. Incluye a quienes aún no tienen actividad. `GET /api/estudiantes/<id>/` muestra uno. La gestión de la whitelist sigue en `/api/usuarios/`, solo para el administrador.
 
 ### 8. Recurso: Innovaciones (`/api/innovaciones/`)
 
