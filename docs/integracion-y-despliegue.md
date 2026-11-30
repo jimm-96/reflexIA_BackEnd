@@ -195,9 +195,9 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| F-1 | Cliente de la API (`apiClient.ts`) y sus pruebas. | Estudiante 2 | B-3 | 🔄 | `reflexIA`: `feature/cambios-validacion` · Issue reflexIA#40 | Cliente hecho, sin commit. Falta `apiClient.test.ts`. |
-| F-2 | Login y sesión contra `/auth/token/` y `/auth/yo/`. | Estudiante 2 | F-1 | 🔄 | `reflexIA`: `feature/cambios-validacion` · Issue reflexIA#41 | Hecho y probado contra el backend local, sin commit. |
-| F-3 | Whitelist (`whitelistService`) contra `/usuarios/`, con eliminación definitiva (CAM-24). | Estudiante 2 | F-1, B-4 | ⏳ | Issue reflexIA#42 | |
+| F-1 | Cliente de la API (`apiClient.ts`) y sus pruebas. | Estudiante 2 | B-3 | ✅ | `reflexIA` PR #55 · Issue reflexIA#40 | `apiClient.ts` con `VITE_API_URL` obligatoria y aviso al servidor al cerrar sesión. Con pruebas. |
+| F-2 | Login y sesión contra `/auth/token/` y `/auth/yo/`. | Estudiante 2 | F-1 | ✅ | `reflexIA` PR #59 · Issue reflexIA#41 | Login contra la API, con sesión vencida, intentos restantes y bloqueo. Con pruebas. |
+| F-3 | Whitelist (`whitelistService`) contra `/usuarios/`, con eliminación definitiva (CAM-24). | Estudiante 2 | F-1, B-4 | ✅ | `reflexIA` PR #58 · Issue reflexIA#42 | Whitelist contra `/usuarios/`, con eliminación definitiva. Con pruebas. |
 | F-4 | Talleres y plazos contra `/talleres/`. | Estudiante 2 | F-1, B-5 | ⏳ | Issue reflexIA#43 | |
 | F-5 | Cuestionario (`theoryQuizService`) contra la API. | Estudiante 3 | F-1, B-Q1 | ⏳ | Issue reflexIA#44 | |
 | F-6 | Reflexiones e impulsos (`criticalIncidentService`). | Estudiante 4 | F-1, B-I2 | ✅ | `reflexIA` PR #61 · Issue reflexIA#45 | |
@@ -209,8 +209,8 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| P-1 | Configurar Jest y React Testing Library y migrar las pruebas de Vitest (8.2). | Estudiante 2 | D-4 | ⏳ | Issue reflexIA#49 | |
-| P-2 | Prueba de `LoginView`. | Estudiante 2 | P-1 | ⏳ | Issue reflexIA#50 | |
+| P-1 | Configurar Jest y React Testing Library y migrar las pruebas de Vitest (8.2). | Estudiante 2 | D-4 | ✅ | `reflexIA` PR #56 · Issue reflexIA#49 | Jest y React Testing Library en lugar de Vitest. |
+| P-2 | Prueba de `LoginView`. | Estudiante 2 | P-1 | ✅ | `reflexIA` PR #57 · Issue reflexIA#50 | `LoginView.test.tsx`. |
 | P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | Issue reflexIA#51 | |
 | P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ✅ | `reflexIA` PR #67 · Issue reflexIA#52 | `IncidentWizard.test.tsx`. |
 | P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ✅ | `reflexIA` PR #70 · Issue reflexIA#53 | `InnovationsView.test.tsx`. |
