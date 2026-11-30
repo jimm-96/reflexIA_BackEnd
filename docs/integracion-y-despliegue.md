@@ -185,7 +185,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | B-I2 | Endpoint `impulsos` y protección de los intentos, con pruebas (incluida la invariante del borrador). | Estudiante 4 | D-2 | ⏳ | Issue #26 | |
 | B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | ⏳ | Issue #22 | |
 | B-7 | README del backend con URL pública y variables. | Estudiante 1 | B-6 | ⏳ | Issue #23 | |
-| B-8 | Lectura de estudiantes para el profesor guía y resultado de la evaluación derivado de la nota, con pruebas. | Estudiante 4 | D-2 | 🔄 | `estudiantes-docente` · Issue #27 | Endpoint y resultado desde la nota hechos, con pruebas. |
+| B-8 | Lectura de estudiantes para el profesor guía y resultado de la evaluación derivado de la nota, con pruebas. | Estudiante 4 | D-2 | 👀 | `estudiantes-docente` (PR #40) · Issue #27 | Endpoint y resultado desde la nota hechos, con pruebas. |
 | B-9 | Modelos para la estructura de talleres y los trabajos enviados a innovaciones. | Por asignar | D-2 | ⏳ | Issue #28 | |
 
 ### Frontend (sección 6)
