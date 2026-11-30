@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **160 pruebas en 7 archivos, todas pasan.**
+Al cierre de este documento: **173 pruebas en 8 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -48,7 +48,8 @@ Al cierre de este documento: **160 pruebas en 7 archivos, todas pasan.**
 | [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 7 | B-5 |
 | [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso y protección de los intentos | 17 | B-I2 |
-| **Total** | 34 unitarias y 126 de integración | **160** | |
+| [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 13 | B-10 |
+| **Total** | 34 unitarias y 139 de integración | **173** | |
 
 ---
 
@@ -549,6 +550,50 @@ Formas de saltarse el límite. Comando: `python manage.py test reflexIA_App.test
 | `test_el_estudiante_no_hace_otros_cambios_de_estado` | Integración | Los demás cambios responden 400. |
 | `test_una_reflexion_nueva_parte_como_borrador` | Integración | No puede nacer enviada ni revisada. |
 | `test_el_estudiante_no_cambia_el_taller` | Integración | No puede liberar un taller para reiniciar intentos. |
+
+---
+
+## `tests_respuestas.py`: Respuestas de los formularios
+
+El campo `respuestas` de `/api/reflexiones/`, con las preguntas propias de cada taller. **13 pruebas.** Tarea: B-10.
+
+```bash
+python manage.py test reflexIA_App.tests_respuestas
+```
+
+### `GuardarRespuestasTests`
+
+Comando: `python manage.py test reflexIA_App.tests_respuestas.GuardarRespuestasTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_se_guardan_y_se_leen` | Integración | Lo que se envía al crear se recupera igual. |
+| `test_sin_respuestas_queda_un_objeto_vacio` | Integración | Por defecto es `{}`. |
+| `test_modificar_otro_campo_las_conserva` | Integración | Un PATCH sin `respuestas` no las borra. |
+| `test_enviar_respuestas_nuevas_reemplaza_las_anteriores` | Integración | El objeto enviado sustituye al anterior. |
+| `test_guardar_no_descuenta_intentos` | Integración | Invariante de HU-03. |
+| `test_el_impulso_guarda_una_copia` | Integración | La copia del impulso no cambia al editar después. |
+
+### `RespuestasPermisosTests`
+
+Comando: `python manage.py test reflexIA_App.tests_respuestas.RespuestasPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_el_profesor_las_lee` | Integración | El profesor guía las ve para revisarlas. |
+| `test_otro_estudiante_no_las_ve_ni_las_cambia` | Integración | Recibe 404 y nada cambia. |
+
+### `ValidarRespuestasTests`
+
+Comando: `python manage.py test reflexIA_App.tests_respuestas.ValidarRespuestasTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_rechaza_una_lista` | Integración | Debe ser un objeto: responde 400. |
+| `test_rechaza_valores_que_no_son_texto` | Integración | Cada respuesta es un texto. |
+| `test_rechaza_demasiadas_respuestas` | Integración | Máximo 30. |
+| `test_rechaza_una_clave_demasiado_larga` | Integración | Máximo 60 caracteres. |
+| `test_rechaza_un_texto_demasiado_largo` | Integración | Máximo 12.000 caracteres. |
 
 ---
 

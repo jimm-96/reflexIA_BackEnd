@@ -47,6 +47,7 @@ reflexIA_BackEnd/
 │   ├── tests_configuracion.py # Pruebas de CORS y de la ruta de salud
 │   ├── tests_cuentas.py  # Pruebas de cuentas, cierre, vencimiento y bloqueo del login
 │   ├── tests_datos_iniciales.py # Pruebas de los fixtures
+│   ├── tests_respuestas.py # Pruebas de las respuestas de los formularios (B-10)
 │   └── fixtures/         # Datos iniciales: talleres, preguntas e innovaciones
 ├── docs/                 # Documentación
 ├── .env.example          # Plantilla de variables de entorno (copiar como .env)
@@ -160,7 +161,7 @@ Si esos ids ya existen, `loaddata` los sobrescribe. La whitelist no va en un fix
 python manage.py test
 ```
 
-Catálogo de las 160 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+Catálogo de las 173 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
 
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
@@ -341,7 +342,7 @@ Cada vez que un estudiante rinde el cuestionario del marco teórico, con su resu
 
 ### 5. Recurso: Reflexiones (`/api/reflexiones/`)
 
-El análisis de un incidente crítico que cada estudiante escribe en un taller, en cuatro partes (HU-03).
+El análisis de un incidente crítico que cada estudiante escribe en un taller (HU-03): cuatro textos del relato y, en `respuestas`, las preguntas propias de cada taller.
 
 | Método | Ruta | Acción |
 | :--- | :--- | :--- |
@@ -360,16 +361,18 @@ El análisis de un incidente crítico que cada estudiante escribe en un taller, 
     "contexto": "Curso de 30 estudiantes de segundo básico, sala con proyector.",
     "descripcion": "Durante una actividad grupal, un estudiante se negó a participar.",
     "actores": "La docente en formación, el estudiante y su grupo.",
-    "relevancia": "Muestra la importancia de anticipar la dinámica de los grupos."
+    "relevancia": "Muestra la importancia de anticipar la dinámica de los grupos.",
+    "respuestas": {"guiding-4": "Sentí inseguridad al no saber cómo responder."}
   }
   ```
 * **Respuesta:** incluye además `correo_estudiante`, `numero_taller`, `intentos_usados`, `fecha_creacion` y `fecha_actualizacion`, que son de solo lectura. `fecha_actualizacion` cambia cada vez que se guarda.
 * **Valores permitidos:** `estado` = `draft` (borrador), `submitted` (enviada) o `reviewed` (revisada).
-* **Opcionales:** los cuatro textos (por defecto vacíos, para guardar borradores incompletos), `estado` (por defecto `draft`).
+* **Opcionales:** los cuatro textos (por defecto vacíos, para guardar borradores incompletos), `respuestas` (por defecto `{}`) y `estado` (por defecto `draft`).
+* **`respuestas`:** objeto `{"clave": "texto"}` con las preguntas del formulario de cada taller; las claves las define el frontend. Admite hasta 30 respuestas, claves de hasta 60 caracteres y textos de hasta 12.000. En un PATCH, si no se envía se conserva; si se envía, reemplaza a la anterior.
 * **Validaciones:** `estudiante` es el id de un usuario autorizado con rol `student`; `taller` es el id de un taller existente; un estudiante tiene una sola reflexión por taller. Si no se cumple, la API responde `400 Bad Request` con el motivo.
 * **Reglas del estudiante:** la reflexión nace como `draft`, solo puede pasar a `submitted`, no puede cambiar de taller ni eliminarse. Guardar un borrador nunca descuenta intentos.
 
-**Impulsos (`POST /api/reflexiones/<id>/impulsos/`).** El frontend genera el impulso; el servidor lo guarda junto con una copia del relato y descuenta un intento. Hay que guardar el borrador antes de pedirlo.
+**Impulsos (`POST /api/reflexiones/<id>/impulsos/`).** El frontend genera el impulso; el servidor lo guarda junto con una copia del relato (incluidas las `respuestas`) y descuenta un intento. Hay que guardar el borrador antes de pedirlo.
 
 ```json
 {
