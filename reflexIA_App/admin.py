@@ -86,6 +86,8 @@ class RetroalimentacionAdmin(admin.ModelAdmin):
     list_display = ('reflexion', 'estado')
     list_filter = ('estado',)
     search_fields = ('reflexion__estudiante__correo', 'reflexion__taller__titulo')
+    # Los datos del impulso se muestran, pero no se editan a mano.
+    readonly_fields = ('detalle_ia', 'revision_docente', 'relato', 'numero_intento', 'fecha')
     list_select_related = ('reflexion', 'reflexion__estudiante', 'reflexion__taller')
 
 

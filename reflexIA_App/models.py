@@ -312,11 +312,38 @@ class Retroalimentacion(models.Model):
     propuesta_ia = models.TextField('propuesta de la IA')
     comentario_docente = models.TextField('comentario docente', blank=True)
     estado = models.CharField(max_length=10, choices=ESTADO_CHOICES, default='pending')
+    # Impulso completo (tarea B-I2). `propuesta_ia` guarda el comentario
+    # general; aquí van las pistas por paso, la nota sugerida y la rúbrica.
+    # Es la propuesta original: no se modifica, sirve para auditar.
+    detalle_ia = models.JSONField('detalle de la IA', default=dict, blank=True)
+    # Pistas editadas por el profesor guía y notas sobre la calificación.
+    revision_docente = models.JSONField('revisión docente', default=dict, blank=True)
+    # Copia de los cuatro textos tal como estaban al pedir el impulso.
+    relato = models.JSONField(default=dict, blank=True)
+    # Vacíos en las retroalimentaciones que no nacen de un impulso.
+    numero_intento = models.PositiveSmallIntegerField(
+        'número de intento',
+        null=True,
+        blank=True,
+        validators=[
+            MinValueValidator(1),
+            MaxValueValidator(Taller.INTENTOS_MAXIMOS_PERMITIDOS),
+        ],
+    )
+    fecha = models.DateTimeField(auto_now_add=True, null=True)
 
     class Meta:
         verbose_name = 'retroalimentación'
         verbose_name_plural = 'retroalimentaciones'
-        ordering = ['reflexion__id']
+        # Los intentos de una misma reflexión quedan en orden.
+        ordering = ['reflexion__id', 'numero_intento', 'id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['reflexion', 'numero_intento'],
+                name='impulso_unico_por_intento',
+                violation_error_message='Esta reflexión ya tiene un impulso con ese número de intento.',
+            ),
+        ]
 
     def __str__(self):
         return f'Reflexión {self.reflexion_id}: {self.get_estado_display()}'
