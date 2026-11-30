@@ -189,7 +189,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | B-7 | README del backend con URL pública y variables. | Estudiante 1 | B-6 | ✅ | `documentar-backend` (PR #46) · Issue #23 | README con la URL pública, la sección de producción (Render, variables, despliegue manual y carga de datos) y la raíz `/` pública, con pruebas en `tests_configuracion.py`. El login de la API navegable redirige a `/api/` (`cierre-datos-iniciales`). |
 | B-8 | Lectura de estudiantes para el profesor guía y resultado de la evaluación derivado de la nota, con pruebas. | Estudiante 4 | D-2 | ✅ | `estudiantes-docente` (PR #40) · Issue #27 | Endpoint y resultado desde la nota hechos, con pruebas. |
 | B-9 | Modelos para la estructura de talleres y los trabajos enviados a innovaciones. | Por asignar | D-2 | ⏳ | Issue #28 | |
-| B-10 | Guardar las respuestas de los formularios de cada taller (`Reflexion.respuestas`), con pruebas. | Estudiante 4 | B-I2 | 👀 | `respuestas-taller` · Issue #43 | Migración `0012`. Al integrar, desplegar en Render. Falta conectarlo en el frontend. |
+| B-10 | Guardar las respuestas de los formularios de cada taller (`Reflexion.respuestas`), con pruebas. | Estudiante 4 | B-I2 | ✅ | `respuestas-taller` (PR #44) · Issue #43 | Migración `0012`. Conectado en el frontend (`reflexIA` PR #64). |
 
 ### Frontend (sección 6)
 
@@ -201,8 +201,8 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | F-4 | Talleres y plazos contra `/talleres/`. | Estudiante 2 | F-1, B-5 | ⏳ | Issue reflexIA#43 | |
 | F-5 | Cuestionario (`theoryQuizService`) contra la API. | Estudiante 3 | F-1, B-Q1 | ⏳ | Issue reflexIA#44 | |
 | F-6 | Reflexiones e impulsos (`criticalIncidentService`). | Estudiante 4 | F-1, B-I2 | ✅ | `reflexIA` PR #61 · Issue reflexIA#45 | |
-| F-7 | Revisión docente y notas (`reflectionService`, `studentEvaluationService`). | Estudiante 4 | F-6, B-8 | ⏳ | Issue reflexIA#46 | |
-| F-8 | Innovaciones y panel de seguimiento; quitar `studentProgressService.sync()` y Firebase del proyecto. | Estudiante 4 | F-1, B-8, B-9 | ⏳ | Issue reflexIA#47 | |
+| F-7 | Revisión docente y notas (`reflectionService`, `studentEvaluationService`). | Estudiante 4 | F-6, B-8 | ✅ | `reflexIA` PR #65 y #66 · Issue reflexIA#46 | Revisión docente, notas y desbloqueo contra la API. Con pruebas. |
+| F-8 | Innovaciones y panel de seguimiento; quitar `studentProgressService.sync()` y Firebase del proyecto. | Estudiante 4 | F-1, B-8, B-9 | ✅ | `reflexIA` PR #68, #69 y #70 · Issue reflexIA#47 | Panel e innovaciones contra la API, y Firebase quitado. Publicar trabajos en la biblioteca y la estructura de talleres (pantalla oculta) esperan B-9. |
 | F-9 | Despliegue en Vercel (`vercel.json`, variables) y CORS de producción. | Estudiantes 2 y 1 | B-6, F-2 a F-8 | ⏳ | Issue reflexIA#48 | |
 
 ### Pruebas (sección 8)
@@ -212,8 +212,8 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | P-1 | Configurar Jest y React Testing Library y migrar las pruebas de Vitest (8.2). | Estudiante 2 | D-4 | ⏳ | Issue reflexIA#49 | |
 | P-2 | Prueba de `LoginView`. | Estudiante 2 | P-1 | ⏳ | Issue reflexIA#50 | |
 | P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | Issue reflexIA#51 | |
-| P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ⏳ | Issue reflexIA#52 | |
-| P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ⏳ | Issue reflexIA#53 | |
+| P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ✅ | `reflexIA` PR #67 · Issue reflexIA#52 | `IncidentWizard.test.tsx`. |
+| P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ✅ | `reflexIA` PR #70 · Issue reflexIA#53 | `InnovationsView.test.tsx`. |
 | P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 178 pruebas actuales (incluidas las de B-4, B-5, B-6, B-8, B-I2 y B-10). Faltan las de B-Q1, que agrega cada responsable. |
 | P-7 | `docs/pruebas.md` del frontend (catálogo completo). | Estudiante 2 (+ cada uno las suyas) | P-2 a P-5 | ⏳ | Issue reflexIA#54 | |
 
@@ -236,7 +236,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | X-3 | Meta de 6 commits propios verificada (Estudiante 1). | Estudiante 1 | — | ✅ | Issue #34 | 48 commits propios en `main` del backend (sin merges), al 30-11-2026. |
 | X-4 | Meta de 6 commits propios verificada (Estudiante 2). | Estudiante 2 | — | ⏳ | Issue #34 | |
 | X-5 | Meta de 6 commits propios verificada (Estudiante 3). | Estudiante 3 | — | ⏳ | Issue #34 | |
-| X-6 | Meta de 6 commits propios verificada (Estudiante 4). | Estudiante 4 | — | ⏳ | Issue #34 | |
+| X-6 | Meta de 6 commits propios verificada (Estudiante 4). | Estudiante 4 | — | ✅ | Issue #34 | 112 commits propios en `main` del frontend y 40 en el del backend (sin merges), al 30-11-2026. |
 | X-7 | Cada integrante ejecutó al menos una prueba de cada lado y un escenario de carga. | Todos | P-6, P-7, C-5 | ⏳ | Issue #34 | |
 | X-8 | Recorrido de demostración ensayado desde las URLs públicas (sección 11). | Todos | X-1 | ⏳ | Issue #34 | |
 
