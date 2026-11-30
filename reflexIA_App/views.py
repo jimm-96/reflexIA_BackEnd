@@ -1,5 +1,7 @@
 from django.contrib.auth import logout
+from django.db import transaction
 from rest_framework import filters, viewsets
+from rest_framework.decorators import action
 from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.exceptions import ErrorDetail, NotFound, PermissionDenied, ValidationError
@@ -26,6 +28,7 @@ from .models import (
     UsuarioAutorizado,
 )
 from .permissions import (
+    EsEstudiante,
     EstaEnWhitelist,
     PermisoPorRol,
     es_superusuario,
@@ -34,6 +37,7 @@ from .permissions import (
 from .serializers import (
     EstudianteSerializer,
     EvaluacionSerializer,
+    ImpulsoSerializer,
     InnovacionSerializer,
     IntentoCuestionarioSerializer,
     PreguntaTeoricaEstudianteSerializer,
@@ -332,6 +336,82 @@ class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
     roles_edicion = {ESTUDIANTE}
     mensaje_ajeno = 'Solo puedes escribir tus propias reflexiones.'
 
+    # Reglas del estudiante (tarea B-I2): sin ellas podría saltarse el
+    # límite de intentos o marcar su reflexión como revisada.
+
+    def perform_create(self, serializer):
+        if self.es_estudiante() and serializer.validated_data.get('estado', 'draft') != 'draft':
+            raise ValidationError({'estado': ['Una reflexión nueva parte como borrador.']})
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer):
+        if self.es_estudiante():
+            actual = serializer.instance
+            nuevo = serializer.validated_data.get('estado', actual.estado)
+            if nuevo != actual.estado and (actual.estado, nuevo) != ('draft', 'submitted'):
+                raise ValidationError({'estado': ['Solo puedes enviar un borrador.']})
+            # Mover la reflexión a otro taller dejaría crear una nueva en el
+            # original, con los intentos en cero.
+            if serializer.validated_data.get('taller', actual.taller) != actual.taller:
+                raise ValidationError({'taller': ['No puedes cambiar el taller de una reflexión.']})
+        super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        # Eliminarla borraría sus impulsos y devolvería los intentos.
+        if self.es_estudiante():
+            raise PermissionDenied('No puedes eliminar tus reflexiones.')
+        instance.delete()
+
+    # Permisos propios: sin ellos, una acción extra usaría `roles_lectura`
+    # y el profesor guía también podría pedir impulsos.
+    @action(detail=True, methods=['post'], permission_classes=[EstaEnWhitelist, EsEstudiante])
+    def impulsos(self, request, pk=None):
+        """
+        POST /api/reflexiones/<id>/impulsos/: guarda "El Impulso" y descuenta
+        un intento de revisión (tarea B-I2).
+
+        Es la única forma de gastar intentos: guardar un borrador nunca los
+        descuenta (invariante de HU-03).
+        """
+        # Aplica el filtro de registros propios: la de otro estudiante es 404.
+        propia = self.get_object()
+        impulso = ImpulsoSerializer(data=request.data)
+        impulso.is_valid(raise_exception=True)
+
+        with transaction.atomic():
+            # Bloquea la fila: dos peticiones a la vez (doble clic) se
+            # atienden en orden y no pueden pasar el límite.
+            reflexion = Reflexion.objects.select_for_update().get(pk=propia.pk)
+            maximos = reflexion.taller.intentos_maximos
+            if reflexion.intentos_usados >= maximos:
+                raise ValidationError(
+                    f'Ya usaste los {maximos} intentos de revisión de este taller.'
+                )
+            reflexion.intentos_usados += 1
+            reflexion.save(update_fields=['intentos_usados', 'fecha_actualizacion'])
+            retroalimentacion = Retroalimentacion.objects.create(
+                reflexion=reflexion,
+                propuesta_ia=impulso.validated_data['propuesta_ia'],
+                detalle_ia=impulso.validated_data['detalle_ia'],
+                relato={
+                    paso: getattr(reflexion, paso)
+                    for paso in ('contexto', 'descripcion', 'actores', 'relevancia')
+                },
+                numero_intento=reflexion.intentos_usados,
+            )
+
+        return Response(
+            {
+                'retroalimentacion': RetroalimentacionSerializer(
+                    retroalimentacion,
+                    context={'ocultar_datos_docentes': self.es_estudiante()},
+                ).data,
+                'intentos_usados': reflexion.intentos_usados,
+                'intentos_maximos': maximos,
+            },
+            status=201,
+        )
+
 
 class RetroalimentacionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
     queryset = Retroalimentacion.objects.select_related(
@@ -346,6 +426,11 @@ class RetroalimentacionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
     roles_creacion = {PROFESOR}
     roles_edicion = {PROFESOR}
     campo_estudiante = 'reflexion__estudiante'
+
+    def get_serializer_context(self):
+        contexto = super().get_serializer_context()
+        contexto['ocultar_datos_docentes'] = self.es_estudiante()
+        return contexto
 
 
 class EvaluacionViewSet(RegistrosPropiosMixin, ViewSetConRoles):

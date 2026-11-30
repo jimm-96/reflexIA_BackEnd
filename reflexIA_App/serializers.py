@@ -170,7 +170,8 @@ class ReflexionSerializer(serializers.ModelSerializer):
             'fecha_creacion',
             'fecha_actualizacion',
         )
-        read_only_fields = ('fecha_creacion', 'fecha_actualizacion')
+        # `intentos_usados` solo cambia con POST .../impulsos/ (tarea B-I2).
+        read_only_fields = ('intentos_usados', 'fecha_creacion', 'fecha_actualizacion')
         extra_kwargs = {
             # Igual que en los intentos: un profesor existe, pero no puede
             # tener reflexiones.
@@ -185,6 +186,56 @@ class ReflexionSerializer(serializers.ModelSerializer):
                 },
             },
         }
+
+
+# ─────────────────────────────────────────────
+# Impulso completo (tarea B-I2)
+# ─────────────────────────────────────────────
+
+# Los cuatro pasos del relato, con el mismo nombre que en `Reflexion`.
+PASOS_DEL_RELATO = ('contexto', 'descripcion', 'actores', 'relevancia')
+# Datos de `detalle_ia` que el estudiante no recibe.
+DETALLE_SOLO_DOCENTE = ('nota_sugerida', 'justificacion_nota', 'rubrica')
+
+
+class PistaSerializer(serializers.Serializer):
+    """Una orientación sobre un paso del relato."""
+
+    id = serializers.CharField(max_length=60)
+    paso = serializers.ChoiceField(choices=PASOS_DEL_RELATO)
+    mensaje = serializers.CharField(max_length=1000)
+
+
+class CriterioRubricaSerializer(serializers.Serializer):
+    paso = serializers.ChoiceField(choices=PASOS_DEL_RELATO)
+    clave = serializers.CharField(max_length=60)
+    etiqueta = serializers.CharField(max_length=200)
+    cumplido = serializers.BooleanField()
+    puntos = serializers.FloatField(min_value=0)
+    puntos_maximos = serializers.FloatField(min_value=0)
+
+
+class DetalleIASerializer(serializers.Serializer):
+    # La lista puede venir vacía: la IA no encontró aspectos por profundizar.
+    pistas = PistaSerializer(many=True, max_length=30)
+    # FloatField y no DecimalField: el valor se guarda dentro de un JSON.
+    nota_sugerida = serializers.FloatField(min_value=1.0, max_value=7.0, required=False)
+    justificacion_nota = serializers.CharField(max_length=2000, required=False, allow_blank=True)
+    rubrica = CriterioRubricaSerializer(many=True, max_length=30, required=False)
+
+
+class RevisionDocenteSerializer(serializers.Serializer):
+    """Lo que el profesor guía cambia sobre la propuesta de la IA."""
+
+    pistas = PistaSerializer(many=True, max_length=30)
+    notas_calificacion = serializers.CharField(max_length=2000, required=False, allow_blank=True)
+
+
+class ImpulsoSerializer(serializers.Serializer):
+    """Petición de POST /api/reflexiones/<id>/impulsos/."""
+
+    propuesta_ia = serializers.CharField(max_length=2000)
+    detalle_ia = DetalleIASerializer()
 
 
 class RetroalimentacionSerializer(serializers.ModelSerializer):
@@ -207,7 +258,14 @@ class RetroalimentacionSerializer(serializers.ModelSerializer):
             'propuesta_ia',
             'comentario_docente',
             'estado',
+            'detalle_ia',
+            'revision_docente',
+            'relato',
+            'numero_intento',
+            'fecha',
         )
+        # Los datos del impulso solo los escribe POST .../impulsos/.
+        read_only_fields = ('detalle_ia', 'relato', 'numero_intento', 'fecha')
         extra_kwargs = {
             'reflexion': {
                 'error_messages': {
@@ -215,6 +273,25 @@ class RetroalimentacionSerializer(serializers.ModelSerializer):
                 },
             },
         }
+
+    def validate_revision_docente(self, valor):
+        revision = RevisionDocenteSerializer(data=valor)
+        revision.is_valid(raise_exception=True)
+        return revision.validated_data
+
+    def to_representation(self, instance):
+        datos = super().to_representation(instance)
+        if self.context.get('ocultar_datos_docentes'):
+            # El estudiante no ve la nota sugerida ni la rúbrica, y la
+            # revisión del profesor solo cuando está validada.
+            datos['detalle_ia'] = {
+                clave: valor
+                for clave, valor in datos['detalle_ia'].items()
+                if clave not in DETALLE_SOLO_DOCENTE
+            }
+            if instance.estado != 'validated':
+                datos['revision_docente'] = {}
+        return datos
 
 
 class EvaluacionSerializer(serializers.ModelSerializer):

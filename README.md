@@ -160,7 +160,7 @@ Si esos ids ya existen, `loaddata` los sobrescribe. La whitelist no va en un fix
 python manage.py test
 ```
 
-Catálogo de las 134 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+Catálogo de las 155 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
 
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
@@ -349,7 +349,8 @@ El análisis de un incidente crítico que cada estudiante escribe en un taller, 
 | POST | `/api/reflexiones/` | Crea una reflexión (por ejemplo, un borrador) |
 | GET | `/api/reflexiones/<id>/` | Muestra una reflexión |
 | PUT / PATCH | `/api/reflexiones/<id>/` | Modifica una reflexión (por ejemplo, la envía) |
-| DELETE | `/api/reflexiones/<id>/` | Elimina una reflexión |
+| DELETE | `/api/reflexiones/<id>/` | Elimina una reflexión (el estudiante no puede) |
+| POST | `/api/reflexiones/<id>/impulsos/` | Guarda "El Impulso" y descuenta un intento (solo el estudiante dueño) |
 
 * **Payload esperado (JSON):**
   ```json
@@ -362,10 +363,29 @@ El análisis de un incidente crítico que cada estudiante escribe en un taller, 
     "relevancia": "Muestra la importancia de anticipar la dinámica de los grupos."
   }
   ```
-* **Respuesta:** incluye además `correo_estudiante`, `numero_taller`, `fecha_creacion` y `fecha_actualizacion`, que son de solo lectura. `fecha_actualizacion` cambia cada vez que se guarda.
+* **Respuesta:** incluye además `correo_estudiante`, `numero_taller`, `intentos_usados`, `fecha_creacion` y `fecha_actualizacion`, que son de solo lectura. `fecha_actualizacion` cambia cada vez que se guarda.
 * **Valores permitidos:** `estado` = `draft` (borrador), `submitted` (enviada) o `reviewed` (revisada).
-* **Opcionales:** los cuatro textos (por defecto vacíos, para guardar borradores incompletos), `estado` (por defecto `draft`) e `intentos_usados` (por defecto 0).
-* **Validaciones:** `estudiante` es el id de un usuario autorizado con rol `student`; `taller` es el id de un taller existente; `intentos_usados` va de 0 a 3; un estudiante tiene una sola reflexión por taller. Si no se cumple, la API responde `400 Bad Request` con el motivo.
+* **Opcionales:** los cuatro textos (por defecto vacíos, para guardar borradores incompletos), `estado` (por defecto `draft`).
+* **Validaciones:** `estudiante` es el id de un usuario autorizado con rol `student`; `taller` es el id de un taller existente; un estudiante tiene una sola reflexión por taller. Si no se cumple, la API responde `400 Bad Request` con el motivo.
+* **Reglas del estudiante:** la reflexión nace como `draft`, solo puede pasar a `submitted`, no puede cambiar de taller ni eliminarse. Guardar un borrador nunca descuenta intentos.
+
+**Impulsos (`POST /api/reflexiones/<id>/impulsos/`).** El frontend genera el impulso; el servidor lo guarda junto con una copia del relato y descuenta un intento. Hay que guardar el borrador antes de pedirlo.
+
+```json
+{
+  "propuesta_ia": "Comentario general",
+  "detalle_ia": {
+    "pistas": [{"id": "p1", "paso": "contexto", "mensaje": "¿Qué sabían antes?"}],
+    "nota_sugerida": 5.2,
+    "justificacion_nota": "Falta fundamento.",
+    "rubrica": [{"paso": "contexto", "clave": "previos", "etiqueta": "Conocimientos previos", "cumplido": false, "puntos": 0, "puntos_maximos": 2}]
+  }
+}
+```
+
+* **Obligatorios:** `propuesta_ia` y `detalle_ia.pistas` (puede ser una lista vacía). `paso` = `contexto`, `descripcion`, `actores` o `relevancia`.
+* **Respuesta 201:** `retroalimentacion`, `intentos_usados` e `intentos_maximos`.
+* **Rechazos:** 400 si ya se usaron los intentos del taller o el formato no es válido; 403 si no es estudiante; 404 si la reflexión es de otro.
 
 ### 6. Recurso: Retroalimentaciones (`/api/retroalimentaciones/`)
 
@@ -388,7 +408,9 @@ Propuesta de la IA y comentario docente asociados a una reflexión (HU-02).
     "estado": "edited"
   }
   ```
-* **Respuesta:** incluye `correo_estudiante` y `numero_taller` de la reflexión; son de solo lectura.
+* **Respuesta:** incluye `correo_estudiante` y `numero_taller` de la reflexión, y los datos del impulso (`detalle_ia`, `relato`, `numero_intento`, `fecha`); son de solo lectura.
+* **Revisión docente:** `revision_docente` guarda las pistas editadas (`pistas`) y `notas_calificacion`.
+* **Lo que no ve el estudiante:** `nota_sugerida`, `justificacion_nota` ni `rubrica`; `revision_docente` solo cuando el estado es `validated`.
 * **Valores permitidos:** `estado` = `pending` (pendiente), `edited` (editada) o `validated` (validada).
 * **Opcionales:** `comentario_docente` (por defecto vacío) y `estado` (por defecto `pending`).
 * **Validaciones:** `reflexion` debe ser el id de una reflexión existente. La propuesta de IA es obligatoria.

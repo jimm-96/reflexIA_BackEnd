@@ -182,10 +182,10 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | B-4 | Cuentas y sesiones: cuenta junto con la whitelist, cierre de sesión, vencimiento, límite de contraseñas e `id` en `/auth/yo/`. | Estudiante 1 | B-1 | ✅ | `cuentas-sesiones` (PR #35) · Issue #20 | |
 | B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | 🔄 | `datos-iniciales` · Issue #21 | Fixtures cargados con pruebas en `tests_datos_iniciales.py`. Textos de los talleres provisionales hasta los documentos de la profesora; las explicaciones de las preguntas se agregan con B-Q1. |
 | B-Q1 | Endpoint `rendir`: el servidor corrige el cuestionario, con pruebas. | Estudiante 3 | D-2 | ⏳ | Issue #25 | |
-| B-I2 | Endpoint `impulsos` y protección de los intentos, con pruebas (incluida la invariante del borrador). | Estudiante 4 | D-2 | ⏳ | Issue #26 | |
+| B-I2 | Endpoint `impulsos` y protección de los intentos, con pruebas (incluida la invariante del borrador). | Estudiante 4 | D-2 | 👀 | `impulsos` (PR #41) · Issue #26 | Guarda el impulso completo (cambio anotado en #26). Hecho, con pruebas. |
 | B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | ⏳ | Issue #22 | |
 | B-7 | README del backend con URL pública y variables. | Estudiante 1 | B-6 | ⏳ | Issue #23 | |
-| B-8 | Lectura de estudiantes para el profesor guía y resultado de la evaluación derivado de la nota, con pruebas. | Estudiante 4 | D-2 | 👀 | `estudiantes-docente` (PR #40) · Issue #27 | Endpoint y resultado desde la nota hechos, con pruebas. |
+| B-8 | Lectura de estudiantes para el profesor guía y resultado de la evaluación derivado de la nota, con pruebas. | Estudiante 4 | D-2 | ✅ | `estudiantes-docente` (PR #40) · Issue #27 | Endpoint y resultado desde la nota hechos, con pruebas. |
 | B-9 | Modelos para la estructura de talleres y los trabajos enviados a innovaciones. | Por asignar | D-2 | ⏳ | Issue #28 | |
 
 ### Frontend (sección 6)
@@ -211,7 +211,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | Issue reflexIA#51 | |
 | P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ⏳ | Issue reflexIA#52 | |
 | P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ⏳ | Issue reflexIA#53 | |
-| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 134 pruebas actuales (incluidas las de B-4, B-5 y B-8). Faltan las de B-Q1 y B-I2, que agrega cada responsable. |
+| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 155 pruebas actuales (incluidas las de B-4, B-5, B-8 y B-I2). Faltan las de B-Q1, que agrega cada responsable. |
 | P-7 | `docs/pruebas.md` del frontend (catálogo completo). | Estudiante 2 (+ cada uno las suyas) | P-2 a P-5 | ⏳ | Issue reflexIA#54 | |
 
 ### Carga (sección 9)
@@ -559,6 +559,8 @@ Nuevo endpoint `POST /api/reflexiones/<id>/impulsos/` (una `@action(detail=True,
 // Respuesta 201: la retroalimentación creada (estado "pending") y los intentos usados
 ```
 
+**Hecho** en la rama `impulsos`, con un cambio acordado (issue #26): se guarda el **impulso completo**. `Retroalimentacion` suma `detalle_ia`, `revision_docente`, `relato`, `numero_intento` y `fecha` (migración `0011`), y la petición lleva `propuesta_ia` y `detalle_ia` (formato en el README). El estudiante no recibe la nota sugerida ni la rúbrica.
+
 Reglas:
 - Si `intentos_usados` ya es igual a `taller.intentos_maximos`, rechaza con 400 ("Ya usaste los N intentos de revisión de este taller.").
 - Si no, suma 1 a `intentos_usados` y crea la `Retroalimentacion`, todo dentro de `transaction.atomic()`.
@@ -666,8 +668,8 @@ VITE_API_URL=http://localhost:8000/api
 | F-3 | `whitelistService` (`fetchEntries`, `addEntry`, `importEntries`, `revokeAccess`, `restoreAccess` y la eliminación nueva) | `GET/POST /usuarios/`, `PATCH/DELETE /usuarios/<id>/` | `email`→`correo`, `role`→`rol`, `status`→`estado`, `addedAt`→`fecha_registro`, `revokedAt`→`fecha_revocacion` | Estudiante 2 |
 | F-4 | `workPacingService`, lista de talleres de `criticalIncidentService.fetchWorkshops` | `GET /talleres/`, `PATCH /talleres/<id>/` | `number`→`numero`, `title`→`titulo`, `deadline`→`fecha_limite`, `maxAttempts`→`intentos_maximos` | Estudiante 2 |
 | F-5 | `theoryQuizService` (`fetchQuestions`, `submitAttempt`, `getApprovalStatus`, `getAttemptHistory`) | `GET /preguntas/`, `POST /intentos-cuestionario/rendir/`, `GET /intentos-cuestionario/` | `attemptNumber`→`numero_intento`, `score`→`respuestas_correctas`, `grade`→`nota`, `maxGrade`→`nota_maxima`, `status`→`estado` | Estudiante 3 |
-| F-6 | `criticalIncidentService` (`getDraft`, `saveDraft`, `requestImpulse`, `getAttempts`) | `GET/POST /reflexiones/`, `PATCH /reflexiones/<id>/`, `POST /reflexiones/<id>/impulsos/` | `context`→`contexto`, `description`→`descripcion`, `actors`→`actores`, `relevance`→`relevancia` | Estudiante 4 |
-| F-7 | `reflectionService`, `studentEvaluationService` (revisión docente y notas) | `GET/PATCH /retroalimentaciones/`, `GET/POST/PATCH /evaluaciones/` | `aiFeedback`→`propuesta_ia`, `grade`→`nota`, `outcome`→`resultado` | Estudiante 4 |
+| F-6 | `criticalIncidentService` (`getDraft`, `saveDraft`, `requestImpulse`, `getAttempts`) | `GET/POST /reflexiones/`, `PATCH /reflexiones/<id>/`, `POST /reflexiones/<id>/impulsos/` | `context`→`contexto`, `description`→`descripcion`, `actors`→`actores`, `relevance`→`relevancia`; el impulso se envía completo (B-I2) | Estudiante 4 |
+| F-7 | `reflectionService`, `studentEvaluationService` (revisión docente y notas) | `GET/PATCH /retroalimentaciones/`, `GET/POST/PATCH /evaluaciones/` | `aiFeedback`→`propuesta_ia` y `detalle_ia`, revisión → `revision_docente` y `comentario_docente`, `grade`→`nota`, `outcome`→`resultado` | Estudiante 4 |
 | F-8 | `innovationService`, `teacherDashboardService`, `studentProfileService` | `GET/POST/PATCH /innovaciones/`; el panel se arma con `GET` de `/estudiantes/` (B-8), `/intentos-cuestionario/`, `/reflexiones/` y `/evaluaciones/` | Según `InnovacionSerializer` | Estudiante 4 |
 
 Notas:
@@ -724,7 +726,7 @@ El objetivo es un conjunto **documentado** en ambos lados, que cualquiera del eq
 
 ### 8.1 Backend (Django `TestCase`)
 
-Hay 134 pruebas en 6 archivos (`tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1 y B-I2.
+Hay 155 pruebas en 7 archivos (`tests_impulsos.py`, `tests.py`, `tests_permisos.py`, `tests_errores.py`, `tests_configuracion.py`, `tests_cuentas.py` y `tests_datos_iniciales.py`), catalogadas en [`pruebas.md`](./pruebas.md). Se suman las de B-Q1.
 
 ```bash
 python manage.py test                                     # todas
