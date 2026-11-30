@@ -394,8 +394,10 @@ class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
                 propuesta_ia=impulso.validated_data['propuesta_ia'],
                 detalle_ia=impulso.validated_data['detalle_ia'],
                 relato={
-                    paso: getattr(reflexion, paso)
-                    for paso in ('contexto', 'descripcion', 'actores', 'relevancia')
+                    campo: getattr(reflexion, campo)
+                    for campo in (
+                        'contexto', 'descripcion', 'actores', 'relevancia', 'respuestas',
+                    )
                 },
                 numero_intento=reflexion.intentos_usados,
             )
