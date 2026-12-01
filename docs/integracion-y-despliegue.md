@@ -203,7 +203,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | F-6 | Reflexiones e impulsos (`criticalIncidentService`). | Estudiante 4 | F-1, B-I2 | ✅ | `reflexIA` PR #61 · Issue reflexIA#45 | |
 | F-7 | Revisión docente y notas (`reflectionService`, `studentEvaluationService`). | Estudiante 4 | F-6, B-8 | ✅ | `reflexIA` PR #65 y #66 · Issue reflexIA#46 | Revisión docente, notas y desbloqueo contra la API. Con pruebas. |
 | F-8 | Innovaciones y panel de seguimiento; quitar `studentProgressService.sync()` y Firebase del proyecto. | Estudiante 4 | F-1, B-8, B-9 | ✅ | `reflexIA` PR #68, #69 y #70 · Issue reflexIA#47 | Panel e innovaciones contra la API, y Firebase quitado. Publicar trabajos en la biblioteca y la estructura de talleres (pantalla oculta) esperan B-9. |
-| F-9 | Despliegue en Vercel (`vercel.json`, variables) y CORS de producción. | Estudiantes 2 y 1 | B-6, F-2 a F-8 | ⏳ | Issue reflexIA#48 | |
+| F-9 | Despliegue en Vercel (`vercel.json`, variables) y CORS de producción. | Estudiantes 2 y 1 | B-6, F-2 a F-8 | ✅ | `cors-vercel` · Issue reflexIA#48 | Frontend en https://reflex-ia-iota.vercel.app. CORS de Render con esa URL y `localhost:5173`. Probado desde Vercel: login de los tres roles, preflight CORS y recarga de rutas sin 404. |
 
 ### Pruebas (sección 8)
 
@@ -232,7 +232,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
 | X-1 | Checklist "funciona igual que en local" completo (sección 7). | Todos | F-9 | ⏳ | Issue #34 | |
-| X-2 | READMEs de ambos repos con las URLs públicas. | Estudiantes 1 y 2 | F-9 | 🔄 | Issue #34 | Backend listo: README con la URL pública (PR #46). Falta el README del frontend con la URL de Vercel. |
+| X-2 | READMEs de ambos repos con las URLs públicas. | Estudiantes 1 y 2 | F-9 | 🔄 | Issue #34 | Backend listo: README con las URLs de Render (PR #46) y de Vercel (`cors-vercel`). Falta el README del frontend con la URL de Vercel. |
 | X-3 | Meta de 6 commits propios verificada (Estudiante 1). | Estudiante 1 | — | ✅ | Issue #34 | 48 commits propios en `main` del backend (sin merges), al 30-11-2026. |
 | X-4 | Meta de 6 commits propios verificada (Estudiante 2). | Estudiante 2 | — | ⏳ | Issue #34 | |
 | X-5 | Meta de 6 commits propios verificada (Estudiante 3). | Estudiante 3 | — | ✅ | Issue #34 | 14 commits propios en `main` del backend y 43 en el del frontend (sin merges), al 01-12-2026. |
@@ -287,7 +287,7 @@ Participan todos los integrantes.
 
 ```
  Navegador
-    │  https://reflexia.vercel.app  (React compilado)
+    │  https://reflex-ia-iota.vercel.app  (React compilado)
     ▼
  ┌──────────────┐
  │   Vercel     │
@@ -622,7 +622,7 @@ El texto del impulso lo envía el navegador, así que podría alterarse. Se acep
    | `DJANGO_DEBUG` | `False` |
    | `DJANGO_ALLOWED_HOSTS` | `reflexia-backend.onrender.com` (el dominio que asigne Render) |
    | `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://reflexia-backend.onrender.com` |
-   | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` por ahora; en F-9 se agrega la URL de Vercel |
+   | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,https://reflex-ia-iota.vercel.app` (F-9) |
    | `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | Los de TiDB |
    | `DB_SSL` | `True` |
 4. Después del primer despliegue: `python manage.py createsuperuser` y `python manage.py loaddata talleres preguntas innovaciones`. El plan gratuito **no incluye Shell**, así que se corren **desde el computador** con el `.env` apuntando a TiDB (comentar el bloque de MySQL y activar el de TiDB). La base es la misma. Al terminar, volver el `.env` a MySQL. Mientras apunte a TiDB, **no correr `manage.py test`**: crearía una base de prueba en TiDB.
@@ -725,7 +725,7 @@ Notas:
 4. Variables de entorno en Vercel: `VITE_API_URL=https://reflexia-backend.onrender.com/api`, y `VITE_OPENROUTER_API_KEY`.
    - Vite **incrusta** estas variables al compilar, así que cambiarlas exige volver a desplegar (**Redeploy**).
    - Todo lo que empieza con `VITE_` queda visible en el navegador: nunca pongan ahí una clave del backend.
-5. **CORS en producción (Estudiante 1):** en Render, cambiar `CORS_ALLOWED_ORIGINS` a `http://localhost:5173,https://reflexia.vercel.app`. La URL va exacta, con `https://` y sin `/` al final.
+5. **CORS en producción (Estudiante 1):** en Render, cambiar `CORS_ALLOWED_ORIGINS` a `http://localhost:5173,https://reflex-ia-iota.vercel.app`. La URL va exacta, con `https://` y sin `/` al final.
 6. Probar el sitio completo **desde la URL de Vercel**:
    - entrar con un usuario de cada rol;
    - comprobar que los datos cargan;
