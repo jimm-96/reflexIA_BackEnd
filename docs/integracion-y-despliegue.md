@@ -183,7 +183,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | B-3 | CORS, WhiteNoise, gunicorn y `/api/salud/`. | Estudiante 1 | B-1 | ✅ | `config-produccion` (PR #17) | Con pruebas en `tests_configuracion.py`. gunicorn no corre en Windows: se prueba en Render (B-6). |
 | B-4 | Cuentas y sesiones: cuenta junto con la whitelist, cierre de sesión, vencimiento, límite de contraseñas e `id` en `/auth/yo/`. | Estudiante 1 | B-1 | ✅ | `cuentas-sesiones` (PR #35) · Issue #20 | |
 | B-5 | Fixtures de talleres y preguntas; whitelist y cuentas cargadas. | Estudiante 1 | B-2 | 🔄 | `datos-iniciales` (PR #39) · Issue #21 | Fixtures cargados con pruebas en `tests_datos_iniciales.py`, también en producción (B-6). Textos de los talleres según los documentos de la profesora (`textos-talleres`). Las preguntas reales se cargan fuera del repositorio (`datos_privados/`). En la whitelist de producción hay cuentas de prueba del equipo, una por rol (sus contraseñas se comparten por privado). Falta la whitelist real, que se carga en `/admin/` cuando estén los correos. |
-| B-Q1 | Endpoint `rendir`: el servidor corrige el cuestionario, con pruebas. | Estudiante 1 (antes 3) | D-2 | 👀 | `cuestionario-servidor` · Issue #25 | Regla de la nota en `calificacion.py`, idéntica al frontend. `POST /api/intentos-cuestionario/rendir/` corrige, numera el intento y rechaza tras aprobar o tras 9 intentos; el estudiante ya no crea intentos con el POST normal. Sin campo `explicacion`: el estudiante ve solo cuántas tuvo buenas y malas (decidido el 30-11). Con pruebas en `tests_calificacion.py` y `tests_rendir.py`. |
+| B-Q1 | Endpoint `rendir`: el servidor corrige el cuestionario, con pruebas. | Estudiante 1 (antes 3) | D-2 | ✅ | `cuestionario-servidor` (PR #49) · Issue #25 | Regla de la nota en `calificacion.py`, idéntica al frontend. `POST /api/intentos-cuestionario/rendir/` corrige, numera el intento y rechaza tras aprobar o tras 9 intentos; el estudiante ya no crea intentos con el POST normal. Sin campo `explicacion`: el estudiante ve solo cuántas tuvo buenas y malas (decidido el 30-11). Con pruebas en `tests_calificacion.py` y `tests_rendir.py`. |
 | B-I2 | Endpoint `impulsos` y protección de los intentos, con pruebas (incluida la invariante del borrador). | Estudiante 4 | D-2 | ✅ | `impulsos` (PR #41) · Issue #26 | Guarda el impulso completo (cambio anotado en #26). Hecho, con pruebas. |
 | B-6 | Despliegue en Render (`build.sh`, variables, superusuario, datos). | Estudiante 1 | B-1 a B-5 | ✅ | `despliegue-render` (PR #42) · Issue #22 | Publicado en `https://reflexia-backend.onrender.com` con TiDB: HTTPS y HSTS, superusuario y datos iniciales cargados. Backend `reflexIA_Proyect.tidb` para la migración 0011. Con pruebas en `tests_configuracion.py`. |
 | B-7 | README del backend con URL pública y variables. | Estudiante 1 | B-6 | ✅ | `documentar-backend` (PR #46) · Issue #23 | README con la URL pública, la sección de producción (Render, variables, despliegue manual y carga de datos) y la raíz `/` pública, con pruebas en `tests_configuracion.py`. El login de la API navegable redirige a `/api/` (`cierre-datos-iniciales`). |
@@ -199,7 +199,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | F-2 | Login y sesión contra `/auth/token/` y `/auth/yo/`. | Estudiante 2 | F-1 | ✅ | `reflexIA` PR #59 · Issue reflexIA#41 | Login contra la API, con sesión vencida, intentos restantes y bloqueo. Con pruebas. |
 | F-3 | Whitelist (`whitelistService`) contra `/usuarios/`, con eliminación definitiva (CAM-24). | Estudiante 2 | F-1, B-4 | ✅ | `reflexIA` PR #58 · Issue reflexIA#42 | Whitelist contra `/usuarios/`, con eliminación definitiva. Con pruebas. |
 | F-4 | Talleres y plazos contra `/talleres/`. | Estudiante 2 | F-1, B-5 | ⏳ | Issue reflexIA#43 | |
-| F-5 | Cuestionario (`theoryQuizService`) contra la API. | Estudiante 3 | F-1, B-Q1 | ⏳ | Issue reflexIA#44 | |
+| F-5 | Cuestionario (`theoryQuizService`) contra la API. | Estudiante 1 (antes 3) | F-1, B-Q1 | ✅ | `reflexIA` PR #73 · Issue reflexIA#44 | Preguntas desde `/preguntas/` (10 al azar, alternativas revueltas), corrección con `rendir` y aprobación desde el historial. Al terminar se muestra cuántas fueron correctas e incorrectas, no cuáles. Se quitó el simulador de aprobación. Probado de punta a punta en local. Con pruebas. |
 | F-6 | Reflexiones e impulsos (`criticalIncidentService`). | Estudiante 4 | F-1, B-I2 | ✅ | `reflexIA` PR #61 · Issue reflexIA#45 | |
 | F-7 | Revisión docente y notas (`reflectionService`, `studentEvaluationService`). | Estudiante 4 | F-6, B-8 | ✅ | `reflexIA` PR #65 y #66 · Issue reflexIA#46 | Revisión docente, notas y desbloqueo contra la API. Con pruebas. |
 | F-8 | Innovaciones y panel de seguimiento; quitar `studentProgressService.sync()` y Firebase del proyecto. | Estudiante 4 | F-1, B-8, B-9 | ✅ | `reflexIA` PR #68, #69 y #70 · Issue reflexIA#47 | Panel e innovaciones contra la API, y Firebase quitado. Publicar trabajos en la biblioteca y la estructura de talleres (pantalla oculta) esperan B-9. |
@@ -211,7 +211,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 |---|---|---|---|---|---|---|
 | P-1 | Configurar Jest y React Testing Library y migrar las pruebas de Vitest (8.2). | Estudiante 2 | D-4 | ✅ | `reflexIA` PR #56 · Issue reflexIA#49 | Jest y React Testing Library en lugar de Vitest. |
 | P-2 | Prueba de `LoginView`. | Estudiante 2 | P-1 | ✅ | `reflexIA` PR #57 · Issue reflexIA#50 | `LoginView.test.tsx`. |
-| P-3 | Prueba de `TheoryQuizView`. | Estudiante 3 | P-1, F-5 | ⏳ | Issue reflexIA#51 | |
+| P-3 | Prueba de `TheoryQuizView`. | Estudiante 1 (antes 3) | P-1, F-5 | ✅ | `reflexIA` PR #73 · Issue reflexIA#51 | `TheoryQuizView.test.tsx` (5 pruebas): inicio, rendir con la nota del servidor, ya aprobado, bloqueo y error de conexión. |
 | P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ✅ | `reflexIA` PR #67 · Issue reflexIA#52 | `IncidentWizard.test.tsx`. |
 | P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ✅ | `reflexIA` PR #70 · Issue reflexIA#53 | `InnovationsView.test.tsx`. |
 | P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 210 pruebas actuales (incluidas las de B-4, B-5, B-6, B-8, B-Q1, B-I2 y B-10). |
@@ -221,11 +221,11 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| C-1 | Carpeta `carga/`, entorno virtual y cuentas de carga (local y producción). | Estudiante 3 | B-3, B-6 | ⏳ | Issue #29 | |
-| C-2 | `locustfile.py` con los escenarios E0 a E4. | Estudiante 3 | C-1 | ⏳ | Issue #30 | |
-| C-3 | Matriz de escenarios en **local**, con CSV y HTML guardados. | Estudiante 3 | C-2 | ⏳ | Issue #31 | |
-| C-4 | Matriz de escenarios en **producción**, con cargas bajas. | Estudiante 3 | C-2, B-6 | ⏳ | Issue #32 | |
-| C-5 | `docs/pruebas-de-carga.md` con resultados y análisis. | Estudiante 3 | C-3, C-4 | ⏳ | Issue #33 | |
+| C-1 | Carpeta `carga/`, entorno virtual y cuentas de carga (local y producción). | Estudiante 1 (antes 3) | B-3, B-6 | ⏳ | Issue #29 | |
+| C-2 | `locustfile.py` con los escenarios E0 a E4. | Estudiante 1 (antes 3) | C-1 | ⏳ | Issue #30 | |
+| C-3 | Matriz de escenarios en **local**, con CSV y HTML guardados. | Estudiante 1 (antes 3) | C-2 | ⏳ | Issue #31 | |
+| C-4 | Matriz de escenarios en **producción**, con cargas bajas. | Estudiante 1 (antes 3) | C-2, B-6 | ⏳ | Issue #32 | |
+| C-5 | `docs/pruebas-de-carga.md` con resultados y análisis. | Estudiante 1 (antes 3) | C-3, C-4 | ⏳ | Issue #33 | |
 
 ### Cierre (secciones 7, 10 y 11)
 
@@ -235,7 +235,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | X-2 | READMEs de ambos repos con las URLs públicas. | Estudiantes 1 y 2 | F-9 | 🔄 | Issue #34 | Backend listo: README con la URL pública (PR #46). Falta el README del frontend con la URL de Vercel. |
 | X-3 | Meta de 6 commits propios verificada (Estudiante 1). | Estudiante 1 | — | ✅ | Issue #34 | 48 commits propios en `main` del backend (sin merges), al 30-11-2026. |
 | X-4 | Meta de 6 commits propios verificada (Estudiante 2). | Estudiante 2 | — | ⏳ | Issue #34 | |
-| X-5 | Meta de 6 commits propios verificada (Estudiante 3). | Estudiante 3 | — | ⏳ | Issue #34 | |
+| X-5 | Meta de 6 commits propios verificada (Estudiante 3). | Estudiante 3 | — | ✅ | Issue #34 | 14 commits propios en `main` del backend y 43 en el del frontend (sin merges), al 01-12-2026. |
 | X-6 | Meta de 6 commits propios verificada (Estudiante 4). | Estudiante 4 | — | ✅ | Issue #34 | 112 commits propios en `main` del frontend y 40 en el del backend (sin merges), al 30-11-2026. |
 | X-7 | Cada integrante ejecutó al menos una prueba de cada lado y un escenario de carga. | Todos | P-6, P-7, C-5 | ⏳ | Issue #34 | |
 | X-8 | Recorrido de demostración ensayado desde las URLs públicas (sección 11). | Todos | X-1 | ⏳ | Issue #34 | |
