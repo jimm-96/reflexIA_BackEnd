@@ -316,15 +316,16 @@ class IntentosPermisosTests(PermisosTestCase):
             'aprobado': True,
         }
 
-    def test_estudiante_registra_sus_intentos_pero_no_los_de_otro(self):
+    def test_estudiante_no_registra_intentos_con_el_post_normal(self):
+        # Solo puede rendir con /rendir/, que calcula la nota en el servidor (B-Q1).
         cliente = self.cliente(self.estudiante)
 
         propio = cliente.post(self.endpoint, self.payload(self.estudiante), format='json')
         ajeno = cliente.post(self.endpoint, self.payload(self.otro_estudiante), format='json')
 
-        self.assertEqual(propio.status_code, 201)
+        self.assertEqual(propio.status_code, 403)
         self.assertEqual(ajeno.status_code, 403)
-        self.assertFalse(IntentoCuestionario.objects.filter(estudiante=self.otro_estudiante).exists())
+        self.assertFalse(IntentoCuestionario.objects.exists())
 
     def test_estudiante_solo_ve_sus_intentos(self):
         IntentoCuestionario.objects.create(
