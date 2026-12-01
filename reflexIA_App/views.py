@@ -338,11 +338,13 @@ class IntentoCuestionarioViewSet(RegistrosPropiosMixin, ViewSetConRoles):
     # consulta, porque la respuesta incluye su correo.
     queryset = IntentoCuestionario.objects.select_related('estudiante')
     serializer_class = IntentoCuestionarioSerializer
-    # El estudiante registra y ve sus intentos; el profesor guía los ve
-    # todos para el seguimiento. Un intento rendido no se modifica: queda
-    # como registro (solo un superusuario puede corregirlo).
+    # El estudiante ve sus intentos; el profesor guía los ve todos para el
+    # seguimiento. El estudiante registra un intento solo con `rendir`, que
+    # calcula la nota en el servidor: el POST normal queda para el
+    # superusuario (B-Q1). Un intento rendido no se modifica: queda como
+    # registro (solo un superusuario puede corregirlo).
     roles_lectura = {ESTUDIANTE, PROFESOR}
-    roles_creacion = {ESTUDIANTE}
+    roles_creacion = frozenset()
     roles_edicion = frozenset()
     mensaje_ajeno = 'Solo puedes registrar tus propios intentos.'
 
