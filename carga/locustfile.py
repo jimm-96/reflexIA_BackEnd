@@ -4,7 +4,9 @@ Escenarios de carga de la API de ReflexIA (tarea C-2).
 Cada clase es un escenario de la matriz (docs/integracion-y-despliegue.md,
 sección 9). Se elige uno por ejecución, por ejemplo:
 
-    locust -f locustfile.py EstudianteConsulta --headless -u 10 -r 5 -t 1m --host http://localhost:8000
+    locust -f locustfile.py EstudianteConsulta --headless -u 10 -r 10 -t 1m --host http://127.0.0.1:8000
+
+(En local, 127.0.0.1 y no localhost: ver carga/README.md.)
 
 - E0 Salud: línea base, sin base de datos ni autenticación.
 - E1 EstudianteConsulta: lecturas livianas, lo que más hace un estudiante.

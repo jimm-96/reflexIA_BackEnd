@@ -51,11 +51,16 @@ Con el entorno activado y el backend encendido:
 
 ```powershell
 $env:LOCUST_PASSWORD = '<contraseña de las cuentas de carga>'
-locust -f locustfile.py EstudianteConsulta --headless -u 10 -r 5 -t 1m `
-       --host http://localhost:8000 `
-       --csv resultados/e1_local_10 --html resultados/e1_local_10.html
+locust -f locustfile.py EstudianteConsulta --headless -u 10 -r 10 -t 1m `
+       --host http://127.0.0.1:8000 `
+       --csv resultados/local/e1_10 --html resultados/local/e1_10.html
 ```
 
+**En local usen `127.0.0.1`, no `localhost`.** En Windows, Python intenta
+primero `localhost` por IPv6 (`::1`), pero `runserver` escucha solo en IPv4:
+cada conexión nueva espera unos 2 segundos antes de usar IPv4 (medido: 2,03 s
+contra 0,004 s). Con `localhost`, todos los tiempos salen inflados.
+
 Para mostrarlo en vivo, la interfaz web se ve mejor:
-`locust -f locustfile.py --host http://localhost:8000` y abrir
+`locust -f locustfile.py --host http://127.0.0.1:8000` y abrir
 `http://localhost:8089`.
