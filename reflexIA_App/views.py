@@ -17,6 +17,7 @@ from .bloqueo_login import (
     registrar_fallo,
     segundos_de_bloqueo,
 )
+from .calificacion import aprueba, calcular_nota
 from .models import (
     Evaluacion,
     Innovacion,
@@ -43,6 +44,7 @@ from .serializers import (
     PreguntaTeoricaEstudianteSerializer,
     PreguntaTeoricaSerializer,
     ReflexionSerializer,
+    RendirCuestionarioSerializer,
     RetroalimentacionSerializer,
     TallerSerializer,
     UsuarioAutorizadoSerializer,
@@ -343,6 +345,56 @@ class IntentoCuestionarioViewSet(RegistrosPropiosMixin, ViewSetConRoles):
     roles_creacion = {ESTUDIANTE}
     roles_edicion = frozenset()
     mensaje_ajeno = 'Solo puedes registrar tus propios intentos.'
+
+    @action(detail=False, methods=['post'], permission_classes=[EstaEnWhitelist, EsEstudiante])
+    def rendir(self, request):
+        """
+        POST /api/intentos-cuestionario/rendir/: corrige el cuestionario y
+        guarda el intento (tarea B-Q1).
+
+        El estudiante envía solo sus respuestas; el número de intento, los
+        aciertos, la nota y la aprobación los calcula el servidor con las
+        reglas de `calificacion.py`, así no se pueden manipular.
+        """
+        # EsEstudiante deja pasar al superusuario, pero sin whitelist no
+        # tiene a nombre de quién guardar el intento.
+        if not self.es_estudiante():
+            raise PermissionDenied('Solo un estudiante puede rendir el cuestionario.')
+        envio = RendirCuestionarioSerializer(data=request.data)
+        envio.is_valid(raise_exception=True)
+        respuestas = envio.validated_data['respuestas']
+        # Una pregunta sin responder (alternativa null) cuenta como incorrecta.
+        correctas = sum(
+            1 for respuesta in respuestas
+            if respuesta['alternativa'] is not None and respuesta['alternativa'].es_correcta
+        )
+
+        with transaction.atomic():
+            # Bloquea la fila del estudiante: dos envíos a la vez (doble clic)
+            # se atienden en orden y no repiten el número de intento.
+            estudiante = UsuarioAutorizado.objects.select_for_update().get(
+                pk=self.usuario_reflexia.pk
+            )
+            anteriores = IntentoCuestionario.objects.filter(estudiante=estudiante)
+            if anteriores.filter(aprobado=True).exists():
+                raise ValidationError('Ya aprobaste la evaluación.')
+            maximo = IntentoCuestionario.MAXIMO_INTENTOS
+            usados = anteriores.count()
+            if usados >= maximo:
+                raise ValidationError(
+                    f'Usaste los {maximo} intentos sin aprobar y la evaluación quedó bloqueada.'
+                )
+            numero_intento = usados + 1
+            intento = IntentoCuestionario.objects.create(
+                estudiante=estudiante,
+                numero_intento=numero_intento,
+                respuestas_correctas=correctas,
+                nota=calcular_nota(correctas, numero_intento),
+                aprobado=aprueba(correctas),
+                estado='timed-out' if envio.validated_data['tiempo_agotado'] else 'completed',
+            )
+
+        return Response(IntentoCuestionarioSerializer(intento).data, status=201)
 
 
 class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
