@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **210 pruebas en 10 archivos, todas pasan.**
+Al cierre de este documento: **211 pruebas en 10 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -43,7 +43,7 @@ Al cierre de este documento: **210 pruebas en 10 archivos, todas pasan.**
 |---|---|---|---|
 | [`tests_permisos.py`](#tests_permisospy-autenticación-y-permisos-por-rol) | Autenticación y permisos por rol | 37 | etapa 9 y B-8 |
 | [`tests_cuentas.py`](#tests_cuentaspy-cuentas-y-sesiones) | Cuentas y sesiones | 28 | B-4 |
-| [`tests_errores.py`](#tests_errorespy-formato-uniforme-de-errores) | Formato uniforme de errores | 20 | etapa 10 |
+| [`tests_errores.py`](#tests_errorespy-formato-uniforme-de-errores) | Formato uniforme de errores | 21 | etapa 10 y C-2 |
 | [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (raíz, salud, login de la API navegable, CORS, HTTPS y backend de TiDB) | 17 | B-3, B-6 y B-7 |
 | [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 8 | B-5 |
@@ -51,7 +51,7 @@ Al cierre de este documento: **210 pruebas en 10 archivos, todas pasan.**
 | [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 13 | B-10 |
 | [`tests_calificacion.py`](#tests_calificacionpy-nota-del-cuestionario) | Regla de la nota del cuestionario | 9 | B-Q1 |
 | [`tests_rendir.py`](#tests_rendirpy-rendir-el-cuestionario) | Rendir el cuestionario: el servidor corrige y guarda el intento | 23 | B-Q1 |
-| **Total** | 52 unitarias y 158 de integración | **210** | |
+| **Total** | 52 unitarias y 159 de integración | **211** | |
 
 ---
 
@@ -243,7 +243,7 @@ Bloqueo tras contraseñas incorrectas (`bloqueo_login.py`). Comando: `python man
 
 ## `tests_errores.py`: Formato uniforme de errores
 
-Todos los errores responden `{"error", "mensaje", "campos"}` en español (`exceptions.py`). **20 pruebas.** Tarea: etapa 10.
+Todos los errores responden `{"error", "mensaje", "campos"}` en español (`exceptions.py`). **21 pruebas.** Tarea: etapa 10 y C-2.
 
 ```bash
 python manage.py test reflexIA_App.tests_errores
@@ -263,6 +263,7 @@ Errores de validación (400). Comando: `python manage.py test reflexIA_App.tests
 | `test_conserva_los_mensajes_propios_del_proyecto` | Integración | Se conservan los mensajes propios de los serializadores, no los de DRF. |
 | `test_correo_mal_escrito_recibe_un_solo_mensaje` | Integración | Un correo mal escrito recibe un solo mensaje. |
 | `test_error_general_va_en_el_mensaje` | Integración | Un error que no es de un campo va en `mensaje`. |
+| `test_reflexion_repetida_al_mismo_tiempo_responde_400` | Integración | Dos peticiones simultáneas crean la misma reflexión: la segunda responde 400 con el mensaje de siempre y no 500, y queda una sola (encontrado con la prueba de carga E2). |
 | `test_filtro_invalido_usa_el_mismo_formato` | Integración | Un filtro inválido en la URL usa el mismo formato. |
 
 ### `CuerpoDeLaPeticionTests`

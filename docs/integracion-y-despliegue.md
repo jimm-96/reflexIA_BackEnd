@@ -214,18 +214,18 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 | P-3 | Prueba de `TheoryQuizView`. | Estudiante 1 (antes 3) | P-1, F-5 | ✅ | `reflexIA` PR #73 · Issue reflexIA#51 | `TheoryQuizView.test.tsx` (5 pruebas): inicio, rendir con la nota del servidor, ya aprobado, bloqueo y error de conexión. |
 | P-4 | Prueba de borrador e impulso en el asistente del taller. | Estudiante 4 | P-1, F-6 | ✅ | `reflexIA` PR #67 · Issue reflexIA#52 | `IncidentWizard.test.tsx`. |
 | P-5 | Prueba de `InnovationsView`. | Estudiante 4 | P-1, F-8 | ✅ | `reflexIA` PR #70 · Issue reflexIA#53 | `InnovationsView.test.tsx`. |
-| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | 🔄 | PR #37 · Issue #24 | Catalogadas las 210 pruebas actuales (incluidas las de B-4, B-5, B-6, B-8, B-Q1, B-I2 y B-10). |
+| P-6 | `docs/pruebas.md` del backend (catálogo completo). | Estudiante 1 (+ cada uno las suyas) | B-4, B-Q1, B-I2 | ✅ | PR #37 y `pruebas-carga` · Issue #24 | Catalogadas las 211 pruebas actuales (incluidas las de B-4, B-5, B-6, B-8, B-Q1, B-I2, B-10 y la reflexión repetida que encontró C-2). B-9 agregará las suyas. |
 | P-7 | `docs/pruebas.md` del frontend (catálogo completo). | Estudiante 2 (+ cada uno las suyas) | P-2 a P-5 | ⏳ | Issue reflexIA#54 | |
 
 ### Carga (sección 9)
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| C-1 | Carpeta `carga/`, entorno virtual y cuentas de carga (local y producción). | Estudiante 1 (antes 3) | B-3, B-6 | ⏳ | Issue #29 | |
-| C-2 | `locustfile.py` con los escenarios E0 a E4. | Estudiante 1 (antes 3) | C-1 | ⏳ | Issue #30 | |
-| C-3 | Matriz de escenarios en **local**, con CSV y HTML guardados. | Estudiante 1 (antes 3) | C-2 | ⏳ | Issue #31 | |
-| C-4 | Matriz de escenarios en **producción**, con cargas bajas. | Estudiante 1 (antes 3) | C-2, B-6 | ⏳ | Issue #32 | |
-| C-5 | `docs/pruebas-de-carga.md` con resultados y análisis. | Estudiante 1 (antes 3) | C-3, C-4 | ⏳ | Issue #33 | |
+| C-1 | Carpeta `carga/`, entorno virtual y cuentas de carga (local y producción). | Estudiante 1 (antes 3) | B-3, B-6 | ✅ | `pruebas-carga` · Issue #29 | `carga/` con su entorno y `requirements-carga.txt` (Locust 2.47.0). Cuentas `carga-estudiante` y `carga-profesor` en local y en producción; la contraseña va por `LOCUST_PASSWORD`. |
+| C-2 | `locustfile.py` con los escenarios E0 a E4. | Estudiante 1 (antes 3) | C-1 | ✅ | `pruebas-carga` · Issue #30 | Encontró un error 500 al crear la misma reflexión a la vez (E2); arreglado con su prueba. |
+| C-3 | Matriz de escenarios en **local**, con CSV y HTML guardados. | Estudiante 1 (antes 3) | C-2 | ✅ | `pruebas-carga` · Issue #31 | 12 filas contra `runserver` y MySQL: 0 % de errores hasta 100 usuarios. Medido con `127.0.0.1` (con `localhost`, Windows agregaba 2 s por conexión). |
+| C-4 | Matriz de escenarios en **producción**, con cargas bajas. | Estudiante 1 (antes 3) | C-2, B-6 | ✅ | `pruebas-carga` · Issue #32 | Render y TiDB: E0 sin errores con 20 usuarios; con logins simultáneos, 502 desde ~10 usuarios (login de ~4 s con 0,1 CPU y gunicorn de un proceso). |
+| C-5 | `docs/pruebas-de-carga.md` con resultados y análisis. | Estudiante 1 (antes 3) | C-3, C-4 | ✅ | `pruebas-carga` · Issue #33 | `docs/pruebas-de-carga.md`: resultados, análisis, 3 hallazgos y recomendaciones (hilos y plazo de gunicorn en Render). |
 
 ### Cierre (secciones 7, 10 y 11)
 
