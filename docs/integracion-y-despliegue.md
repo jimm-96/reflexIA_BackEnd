@@ -231,8 +231,8 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 
 | ID | Tarea | Responsable | Depende de | Estado | Rama / PR | Notas |
 |---|---|---|---|---|---|---|
-| X-1 | Checklist "funciona igual que en local" completo (sección 7). | Todos | F-9 | ⏳ | Issue #34 | |
-| X-2 | READMEs de ambos repos con las URLs públicas. | Estudiantes 1 y 2 | F-9 | 🔄 | Issue #34 | Backend listo: README con las URLs de Render (PR #46) y de Vercel (`cors-vercel`). Falta el README del frontend con la URL de Vercel. |
+| X-1 | Checklist "funciona igual que en local" completo (sección 7). | Todos | F-9 | 🔄 | `cierre-eva3` · Issue #34 | Comprobado el 01-12: salud, `/admin/` con estilos, CORS, recarga sin 404 y login de los tres roles desde Vercel. Faltan los flujos completos (cuestionario, borrador e impulso, nota, whitelist, innovaciones). |
+| X-2 | READMEs de ambos repos con las URLs públicas. | Estudiantes 1 y 2 | F-9 | ✅ | Issue #34 | Backend listo: README con las URLs de Render (PR #46) y de Vercel (`cors-vercel`). Frontend listo: README con ambas URLs (`readme-urls`). |
 | X-3 | Meta de 6 commits propios verificada (Estudiante 1). | Estudiante 1 | — | ✅ | Issue #34 | 48 commits propios en `main` del backend (sin merges), al 30-11-2026. |
 | X-4 | Meta de 6 commits propios verificada (Estudiante 2). | Estudiante 2 | — | ⏳ | Issue #34 | |
 | X-5 | Meta de 6 commits propios verificada (Estudiante 3). | Estudiante 3 | — | ✅ | Issue #34 | 14 commits propios en `main` del backend y 43 en el del frontend (sin merges), al 01-12-2026. |
@@ -610,7 +610,7 @@ El texto del impulso lo envía el navegador, así que podría alterarse. Se acep
    - Region: **Virginia (US East)**.
    - Runtime: **Python 3**.
    - Build Command: `./build.sh`.
-   - Start Command: `gunicorn reflexIA_Proyect.wsgi:application`.
+   - Start Command: `gunicorn reflexIA_Proyect.wsgi:application --threads 4 --timeout 120` (los hilos y el plazo se agregaron tras las pruebas de carga, C-4).
    - Plan: **Free**.
    - Health Check Path: `/api/salud/`.
 3. Variables de entorno (en **Environment**, nunca en el código):
@@ -735,12 +735,12 @@ Notas:
 
 ## 7. Checklist de "funciona igual que en local"
 
-- [ ] `/api/salud/` responde 200 en Render.
-- [ ] `/admin/` de Render tiene estilos y permite entrar con el superusuario.
+- [x] `/api/salud/` responde 200 en Render.
+- [x] `/admin/` de Render tiene estilos y permite entrar con el superusuario.
 - [ ] Vercel carga sin errores en la consola del navegador.
-- [ ] Recargar una ruta interna (por ejemplo `/docente/plazos`) no da 404.
-- [ ] No hay errores de CORS en la pestaña Network.
-- [ ] El login funciona y `/auth/yo/` devuelve el rol correcto.
+- [x] Recargar una ruta interna (por ejemplo `/docente/plazos`) no da 404.
+- [x] No hay errores de CORS en la pestaña Network.
+- [x] El login funciona y `/auth/yo/` devuelve el rol correcto.
 - [ ] Un usuario agregado desde la app puede entrar.
 - [ ] El estudiante rinde el cuestionario, su nota la calcula el servidor y desbloquea el Taller 1.
 - [ ] El estudiante guarda un borrador (no descuenta intentos) y pide un impulso (sí descuenta).

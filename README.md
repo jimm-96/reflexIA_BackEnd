@@ -195,7 +195,7 @@ El superusuario del paso 7 puede hacer todo, sin rol de ReflexIA. Detalle en [do
 | Servicio | Render, Web Service gratuito (Virginia). Tras 15 minutos sin visitas se duerme: la primera petición puede tardar cerca de un minuto. |
 | Base de datos | TiDB Cloud Starter (compatible con MySQL), base `reflexia`, con TLS |
 | Build Command | `./build.sh` (instala dependencias, `collectstatic` y `migrate`) |
-| Start Command | `gunicorn reflexIA_Proyect.wsgi:application` |
+| Start Command | `gunicorn reflexIA_Proyect.wsgi:application --threads 4 --timeout 120` (hilos y plazo mayor por las pruebas de carga) |
 | Health Check | `/api/salud/` |
 
 | Dirección | Qué hay |
