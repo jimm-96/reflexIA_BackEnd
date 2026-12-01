@@ -1,0 +1,4 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+GET,/api/preguntas/,HTTPError('502 Server Error: Bad Gateway for url: /api/preguntas/'),30,2026-12-01T05:22:38Z,2026-12-01T05:23:12Z
+GET,/api/innovaciones/,HTTPError('502 Server Error: Bad Gateway for url: /api/innovaciones/'),7,2026-12-01T05:22:43Z,2026-12-01T05:23:10Z
+GET,/api/talleres/,HTTPError('502 Server Error: Bad Gateway for url: /api/talleres/'),49,2026-12-01T05:22:36Z,2026-12-01T05:23:12Z

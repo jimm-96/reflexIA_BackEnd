@@ -1,0 +1,2 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,/api/auth/token/,HTTPError('502 Server Error: Bad Gateway for url: /api/auth/token/'),29,2026-12-01T05:27:40Z,2026-12-01T05:28:16Z
