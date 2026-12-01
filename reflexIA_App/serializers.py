@@ -147,6 +147,54 @@ class IntentoCuestionarioSerializer(serializers.ModelSerializer):
         }
 
 
+class RespuestaCuestionarioSerializer(serializers.Serializer):
+    """Una respuesta del estudiante: la pregunta y la alternativa que eligió."""
+
+    # Solo se responden preguntas activas: una inactiva ya no está en el banco.
+    pregunta = serializers.PrimaryKeyRelatedField(
+        queryset=PreguntaTeorica.objects.filter(activa=True),
+        error_messages={'does_not_exist': 'No existe una pregunta activa con id {pk_value}.'},
+    )
+    # null (o sin el campo) = pregunta sin responder; cuenta como error.
+    alternativa = serializers.PrimaryKeyRelatedField(
+        queryset=Alternativa.objects.all(),
+        allow_null=True,
+        default=None,
+        error_messages={'does_not_exist': 'No existe una alternativa con id {pk_value}.'},
+    )
+
+    def validate(self, datos):
+        alternativa = datos['alternativa']
+        if alternativa is not None and alternativa.pregunta_id != datos['pregunta'].pk:
+            raise serializers.ValidationError(
+                {'alternativa': 'La alternativa no pertenece a la pregunta.'}
+            )
+        return datos
+
+
+class RendirCuestionarioSerializer(serializers.Serializer):
+    """
+    Lo que envía el estudiante al rendir el cuestionario (tarea B-Q1).
+
+    Solo valida la forma del envío; la nota la calcula el servidor en la
+    acción `rendir` de `IntentoCuestionarioViewSet`.
+    """
+
+    respuestas = RespuestaCuestionarioSerializer(many=True)
+    tiempo_agotado = serializers.BooleanField(default=False)
+
+    def validate_respuestas(self, respuestas):
+        cantidad = IntentoCuestionario.PREGUNTAS_POR_INTENTO
+        if len(respuestas) != cantidad:
+            raise serializers.ValidationError(
+                f'Se deben enviar exactamente {cantidad} respuestas.'
+            )
+        ids = [respuesta['pregunta'].pk for respuesta in respuestas]
+        if len(set(ids)) != len(ids):
+            raise serializers.ValidationError('Las preguntas no pueden repetirse.')
+        return respuestas
+
+
 # Límites de `respuestas`: el taller con más preguntas tiene 10, y cada texto
 # admite lo mismo que en el frontend.
 MAXIMO_RESPUESTAS = 30
