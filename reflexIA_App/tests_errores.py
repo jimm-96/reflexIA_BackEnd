@@ -12,7 +12,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .models import Taller, UsuarioAutorizado
+from .models import Reflexion, Taller, UsuarioAutorizado
+from .serializers import ReflexionSerializer
 
 
 class ErroresTestCase(TestCase):
@@ -135,6 +136,20 @@ class ValidacionTests(ErroresTestCase):
 
         self.assertEqual(data['mensaje'], 'Este estudiante ya tiene una reflexión en este taller.')
         self.assertEqual(data['campos'], {})
+
+    def test_reflexion_repetida_al_mismo_tiempo_responde_400(self):
+        # Simula dos peticiones simultáneas: la segunda pasa la validación
+        # (como si la primera aún no se hubiera guardado) y la base la
+        # rechaza. Antes respondía 500 (encontrado con la prueba de carga E2).
+        datos = {'estudiante': self.estudiante.pk, 'taller': self.taller.pk}
+        self.client.post('/api/reflexiones/', datos, format='json')
+
+        with mock.patch.object(ReflexionSerializer, 'get_validators', return_value=[]):
+            response = self.client.post('/api/reflexiones/', datos, format='json')
+
+        data = self.assertError(response, 400, 'validacion')
+        self.assertEqual(data['mensaje'], 'Este estudiante ya tiene una reflexión en este taller.')
+        self.assertEqual(Reflexion.objects.filter(estudiante=self.estudiante).count(), 1)
 
     def test_filtro_invalido_usa_el_mismo_formato(self):
         data = self.assertError(
