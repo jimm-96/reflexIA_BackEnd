@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **178 pruebas en 8 archivos, todas pasan.**
+Al cierre de este documento: **210 pruebas en 10 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -49,7 +49,9 @@ Al cierre de este documento: **178 pruebas en 8 archivos, todas pasan.**
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 8 | B-5 |
 | [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso y protección de los intentos | 17 | B-I2 |
 | [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 13 | B-10 |
-| **Total** | 35 unitarias y 143 de integración | **178** | |
+| [`tests_calificacion.py`](#tests_calificacionpy-nota-del-cuestionario) | Regla de la nota del cuestionario | 9 | B-Q1 |
+| [`tests_rendir.py`](#tests_rendirpy-rendir-el-cuestionario) | Rendir el cuestionario: el servidor corrige y guarda el intento | 23 | B-Q1 |
+| **Total** | 52 unitarias y 158 de integración | **210** | |
 
 ---
 
@@ -132,7 +134,7 @@ Sesión y whitelist. Comando: `python manage.py test reflexIA_App.tests_permisos
 
 | Prueba | Tipo | Qué verifica |
 |---|---|---|
-| `test_estudiante_registra_sus_intentos_pero_no_los_de_otro` | Integración | El estudiante registra sus intentos, pero no a nombre de otro (403). |
+| `test_estudiante_no_registra_intentos_con_el_post_normal` | Integración | El estudiante no crea intentos con el POST normal, ni propios ni ajenos (403): solo con `rendir` (B-Q1). |
 | `test_estudiante_solo_ve_sus_intentos` | Integración | El estudiante solo ve sus intentos; los ajenos responden 404. |
 | `test_un_intento_rendido_no_se_modifica` | Integración | El estudiante no puede modificar un intento ya rendido (403): queda como registro. |
 | `test_profesor_ve_todos_pero_no_registra` | Integración | El profesor ve los intentos de todos, pero no registra intentos. |
@@ -616,13 +618,121 @@ Comando: `python manage.py test reflexIA_App.tests_respuestas.ValidarRespuestasT
 
 ---
 
+## `tests_calificacion.py`: Nota del cuestionario
+
+Las funciones de `calificacion.py`: nota por aciertos con exigencia del 60 %, tope por bloque de intentos y aprobación con 8 de 10. Usan `SimpleTestCase`, sin base de datos. Los casos son los de `theoryQuizGrading.ts` del frontend, para que ambos lados califiquen igual. **9 pruebas.** Tarea: B-Q1.
+
+```bash
+python manage.py test reflexIA_App.tests_calificacion
+```
+
+### `NotaMaximaTests`
+
+Comando: `python manage.py test reflexIA_App.tests_calificacion.NotaMaximaTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_tope_por_bloque_de_intentos` | Unitaria | 7,0 en los intentos 1 a 3, 5,0 en 4 a 6 y 4,0 en 7 a 9. |
+| `test_rechaza_intentos_fuera_de_rango` | Unitaria | 0, 10, negativos, decimales y booleanos lanzan `ValueError`. |
+
+### `NotaPorAciertosTests`
+
+Comando: `python manage.py test reflexIA_App.tests_calificacion.NotaPorAciertosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_exigencia_del_sesenta_por_ciento` | Unitaria | 0 aciertos dan 1,0; 6 dan 4,0; 10 dan 7,0. |
+| `test_igual_al_frontend_en_todos_los_puntajes` | Unitaria | De 0 a 10 aciertos, la misma nota que el frontend. |
+| `test_redondea_las_mitades_hacia_arriba` | Unitaria | Redondea a un decimal con las mitades hacia arriba. |
+| `test_rechaza_aciertos_fuera_de_rango` | Unitaria | Valores fuera de 0 a 10 o que no son enteros lanzan `ValueError`. |
+
+### `CalcularNotaTests`
+
+Comando: `python manage.py test reflexIA_App.tests_calificacion.CalcularNotaTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_la_nota_queda_limitada_por_el_tope_del_bloque` | Unitaria | Una nota alta se limita al tope del bloque. |
+| `test_bajo_el_tope_se_mantiene_la_nota_por_aciertos` | Unitaria | Bajo el tope, la nota es la de los aciertos. |
+
+### `ApruebaTests`
+
+Comando: `python manage.py test reflexIA_App.tests_calificacion.ApruebaTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_aprueba_desde_ocho_correctas` | Unitaria | Aprueba con 8 o más correctas, no con 7. |
+
+---
+
+## `tests_rendir.py`: Rendir el cuestionario
+
+`POST /api/intentos-cuestionario/rendir/`: el estudiante envía solo sus respuestas, y el servidor corrige, numera el intento, calcula la nota y guarda el resultado. **23 pruebas.** Tarea: B-Q1.
+
+```bash
+python manage.py test reflexIA_App.tests_rendir
+```
+
+### `RendirCuestionarioSerializerTests`
+
+Lo que envía el estudiante, sin pasar por la API. Comando: `python manage.py test reflexIA_App.tests_rendir.RendirCuestionarioSerializerTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_acepta_diez_respuestas_validas` | Unitaria | 10 respuestas válidas pasan; `tiempo_agotado` es `false` por defecto. |
+| `test_acepta_preguntas_sin_responder` | Unitaria | Una alternativa `null` o ausente se acepta como sin responder. |
+| `test_exige_exactamente_diez_respuestas` | Unitaria | 0, 9 u 11 respuestas se rechazan. |
+| `test_exige_el_campo_respuestas` | Unitaria | Sin `respuestas` se rechaza. |
+| `test_rechaza_preguntas_repetidas` | Unitaria | No se puede enviar la misma pregunta dos veces. |
+| `test_rechaza_pregunta_inactiva` | Unitaria | Una pregunta inactiva no se puede responder. |
+| `test_rechaza_pregunta_inexistente` | Unitaria | Un id de pregunta que no existe se rechaza. |
+| `test_rechaza_alternativa_de_otra_pregunta` | Unitaria | La alternativa debe ser de su pregunta. |
+
+### `RendirCorreccionTests`
+
+Comando: `python manage.py test reflexIA_App.tests_rendir.RendirCorreccionTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_corrige_y_guarda_el_intento` | Integración | 8 correctas: nota 5,5, aprobado, intento 1 y estado `completed` (201). |
+| `test_con_siete_correctas_no_aprueba` | Integración | 7 correctas: nota 4,8 y no aprueba. |
+| `test_sin_responder_cuenta_como_incorrecta` | Integración | Las preguntas sin responder son incorrectas; con tiempo agotado, estado `timed-out`. |
+| `test_el_numero_de_intento_lo_calcula_el_servidor` | Integración | Con 2 intentos previos, el nuevo es el 3. |
+| `test_la_nota_se_limita_por_el_bloque_del_intento` | Integración | 10 correctas en el intento 4 dan 5,0, y en el 7 dan 4,0. |
+| `test_ignora_la_nota_que_envie_el_estudiante` | Integración | Si envía nota, aprobado, número o estudiante, se ignoran. |
+| `test_envio_invalido_no_guarda_nada` | Integración | Un envío inválido responde 400 y no guarda un intento. |
+
+### `RendirLimitesTests`
+
+Comando: `python manage.py test reflexIA_App.tests_rendir.RendirLimitesTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_rechaza_si_ya_aprobo` | Integración | Tras aprobar responde 400 "Ya aprobaste la evaluación.". |
+| `test_rechaza_despues_de_nueve_intentos` | Integración | Tras 9 intentos responde 400 "Usaste los 9 intentos…". |
+| `test_el_noveno_intento_aun_se_puede_rendir` | Integración | Con 8 intentos previos se rinde el 9 (tope 4,0). |
+| `test_los_intentos_de_otro_estudiante_no_cuentan` | Integración | El número y los límites son por estudiante. |
+
+### `RendirPermisosTests`
+
+Comando: `python manage.py test reflexIA_App.tests_rendir.RendirPermisosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_profesor_y_administrador_no_pueden_rendir` | Integración | Responden 403 y no se guarda nada. |
+| `test_superusuario_sin_whitelist_no_puede_rendir` | Integración | Sin whitelist no hay a nombre de quién guardar: 403. |
+| `test_sin_sesion_responde_401` | Integración | Sin sesión responde 401. |
+| `test_solo_acepta_post` | Integración | Un GET responde 405. |
+
+---
+
 ## Pendientes
 
 Pruebas que se agregan con las tareas que faltan. Al terminar cada una, su responsable agrega aquí su sección y actualiza el total y el resumen.
 
 | Tarea | Qué deben probar | Responsable |
 |---|---|---|
-| B-Q1 | `POST /api/intentos-cuestionario/rendir/`: el servidor corrige las respuestas, calcula la nota con el tope del bloque, numera el intento y rechaza un envío tras aprobar o tras 9 intentos. | Estudiante 3 |
+| B-9 | Los modelos de la estructura de talleres y de los trabajos enviados a innovaciones. | Por asignar |
 
 ---
 
