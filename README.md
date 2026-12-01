@@ -10,6 +10,8 @@ El proyecto completo tiene tres partes:
 
 **URL pública:** **https://reflexia-backend.onrender.com** (Render, con la base en TiDB Cloud). La raíz `/` presenta el servicio; la API está en `/api/`. Detalle en [Producción](#producción-render--tidb).
 
+**Frontend publicado:** **https://reflex-ia-iota.vercel.app** (Vercel, repositorio `reflexIA`).
+
 > **Estado:** construcción de la EVA2 terminada (etapas 0 a 9 y formato uniforme de errores; ver [docs/plan-incremental.md](./docs/plan-incremental.md)). Los ocho recursos de la API están completos y protegidos: cada petición exige sesión, un correo activo en la whitelist y un rol permitido. **EVA3:** MySQL, HTTPS y despliegue en Render listos, con los textos reales de los talleres y las preguntas del marco teórico cargados en producción. En curso: conexión con el frontend sin Firebase, pruebas de carga y despliegue del frontend, según [docs/integracion-y-despliegue.md](./docs/integracion-y-despliegue.md).
 
 ---
@@ -189,6 +191,7 @@ El superusuario del paso 7 puede hacer todo, sin rol de ReflexIA. Detalle en [do
 | | |
 |---|---|
 | URL | https://reflexia-backend.onrender.com |
+| Frontend | https://reflex-ia-iota.vercel.app (Vercel) |
 | Servicio | Render, Web Service gratuito (Virginia). Tras 15 minutos sin visitas se duerme: la primera petición puede tardar cerca de un minuto. |
 | Base de datos | TiDB Cloud Starter (compatible con MySQL), base `reflexia`, con TLS |
 | Build Command | `./build.sh` (instala dependencias, `collectstatic` y `migrate`) |
@@ -215,7 +218,7 @@ Se cargan en **Environment** del servicio; los valores secretos no están en el 
 | `DJANGO_DEBUG` | `False` |
 | `DJANGO_ALLOWED_HOSTS` | `reflexia-backend.onrender.com` |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://reflexia-backend.onrender.com` |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173`; con F-9 se agrega la URL de Vercel |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,https://reflex-ia-iota.vercel.app` |
 | `DB_ENGINE` | `tidb` |
 | `DB_NAME` | `reflexia` |
 | `DB_USER`, `DB_PASSWORD`, `DB_HOST` | Los del botón **Connect** del cluster de TiDB |
