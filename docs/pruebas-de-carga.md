@@ -145,8 +145,8 @@ procesador.
 
 ### Recomendaciones
 
-1. **Configurar gunicorn con hilos y un plazo mayor**, en el *Start Command*
-   de Render:
+1. **Configurar gunicorn con hilos y un plazo mayor** (**aplicado el 01-12-2026**),
+   en el *Start Command* de Render:
    `gunicorn reflexIA_Proyect.wsgi:application --threads 4 --timeout 120`.
    Los hilos dejan pasar las consultas livianas (y la revisión de salud de
    Render) mientras un login calcula su hash, y el plazo mayor evita que
@@ -167,7 +167,7 @@ procesador.
 |---|---|---|---|
 | 1 | **Error 500 al crear la misma reflexión dos veces a la vez.** Dos peticiones simultáneas pasaban la validación "una reflexión por taller" y la base rechazaba la segunda con un `IntegrityError` (condición de carrera). | Escenario E2 con 4 usuarios: 3 errores 500 al crear la reflexión inicial. | `ReflexionViewSet.perform_create` atrapa el error y responde **400** con el mensaje de siempre. Prueba `test_reflexion_repetida_al_mismo_tiempo_responde_400`. Repetido E2 tres veces desde cero: **0 errores**. |
 | 2 | **`localhost` agregaba 2 segundos en Windows.** Python intenta primero IPv6 (`::1`) y `runserver` solo escucha IPv4. | Todos los escenarios locales tenían máximos de ~2,1 s, incluso E0. Medido: 2,03 s con `localhost` contra 0,004 s con `127.0.0.1`. | La matriz local se repitió con `127.0.0.1` (la primera se descartó) y quedó documentado en `carga/README.md`. Con eso también desaparecieron los rechazos de conexión de `runserver`. |
-| 3 | **El login en producción tarda ~4 s y, con varios a la vez, gunicorn se corta (502).** | Matriz de producción (sección 2). | Diagnóstico y recomendaciones en la sección 3. La configuración de gunicorn se cambia en Render, no en el repositorio. |
+| 3 | **El login en producción tarda ~4 s y, con varios a la vez, gunicorn se corta (502).** | Matriz de producción (sección 2). | Diagnóstico y recomendaciones en la sección 3. La configuración de gunicorn se cambia en Render, no en el repositorio: aplicada el 01-12-2026 (`--threads 4 --timeout 120`). |
 
 Las consultas a la base no fueron un problema: las listas ya usan
 `select_related`, y en local se mantuvieron bajo 200 ms de mediana hasta con
