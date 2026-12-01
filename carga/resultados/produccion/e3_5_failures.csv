@@ -1,0 +1,5 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+GET,/api/reflexiones/,HTTPError('502 Server Error: Bad Gateway for url: /api/reflexiones/'),4,2026-12-01T05:25:36Z,2026-12-01T05:25:37Z
+GET,/api/estudiantes/,HTTPError('502 Server Error: Bad Gateway for url: /api/estudiantes/'),1,2026-12-01T05:25:36Z,2026-12-01T05:25:36Z
+GET,/api/intentos-cuestionario/,HTTPError('502 Server Error: Bad Gateway for url: /api/intentos-cuestionario/'),2,2026-12-01T05:25:36Z,2026-12-01T05:25:37Z
+GET,/api/evaluaciones/,HTTPError('502 Server Error: Bad Gateway for url: /api/evaluaciones/'),3,2026-12-01T05:25:36Z,2026-12-01T05:25:36Z

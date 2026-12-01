@@ -1,0 +1,3 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+GET,/api/reflexiones/ (inicio),HTTPError('502 Server Error: Bad Gateway for url: /api/reflexiones/ (inicio)'),6,2026-12-01T05:24:34Z,2026-12-01T05:24:53Z
+PATCH,/api/reflexiones/[id]/,HTTPError('502 Server Error: Bad Gateway for url: /api/reflexiones/[id]/'),3,2026-12-01T05:24:53Z,2026-12-01T05:24:54Z

@@ -1,6 +1,8 @@
 # Python
 venv/
 .venv/
+# Entorno de Locust (pruebas de carga): no va al repo ni a Render
+.venv-carga/
 __pycache__/
 *.py[cod]
 *$py.class

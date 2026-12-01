@@ -1,5 +1,5 @@
 from django.contrib.auth import logout
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from rest_framework import filters, viewsets
 from rest_framework.decorators import action
 from rest_framework.authtoken.models import Token
@@ -399,6 +399,14 @@ class IntentoCuestionarioViewSet(RegistrosPropiosMixin, ViewSetConRoles):
         return Response(IntentoCuestionarioSerializer(intento).data, status=201)
 
 
+# Mismo mensaje que la restricción del modelo (una reflexión por taller).
+MENSAJE_REFLEXION_REPETIDA = next(
+    restriccion.violation_error_message
+    for restriccion in Reflexion._meta.constraints
+    if restriccion.name == 'reflexion_unica_por_taller'
+)
+
+
 class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
     # select_related trae el estudiante y el taller de cada reflexión en
     # la misma consulta, porque la respuesta incluye el correo y el número.
@@ -417,7 +425,16 @@ class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
     def perform_create(self, serializer):
         if self.es_estudiante() and serializer.validated_data.get('estado', 'draft') != 'draft':
             raise ValidationError({'estado': ['Una reflexión nueva parte como borrador.']})
-        super().perform_create(serializer)
+        try:
+            # El punto de guardado deja la transacción usable si la base rechaza la fila.
+            with transaction.atomic():
+                super().perform_create(serializer)
+        except IntegrityError:
+            # Dos peticiones simultáneas (doble clic al guardar el primer
+            # borrador) pasan las dos la validación de "una reflexión por
+            # taller", y la base rechaza la segunda. Sin esto respondía 500;
+            # lo encontró la prueba de carga E2 (C-2).
+            raise ValidationError(MENSAJE_REFLEXION_REPETIDA)
 
     def perform_update(self, serializer):
         if self.es_estudiante():

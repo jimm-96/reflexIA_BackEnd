@@ -1,0 +1,12 @@
+Count,Message,Traceback,Nodes
+6,Expecting value: line 1 column 1 (char 0),"  File ""C:\Users\maico\Desktop\Repositorios\reflexIA_BackEnd\carga\.venv-carga\Lib\site-packages\locust\user\users.py"", line 166, in run
+    self.on_start()
+    ~~~~~~~~~~~~~^^
+  File ""C:\Users\maico\Desktop\Repositorios\reflexIA_BackEnd\carga\locustfile.py"", line 106, in on_start
+    self.reflexion = self.buscar_reflexion() or self.crear_reflexion()
+                     ~~~~~~~~~~~~~~~~~~~~~^^
+  File ""C:\Users\maico\Desktop\Repositorios\reflexIA_BackEnd\carga\locustfile.py"", line 111, in buscar_reflexion
+    reflexiones = self.client.get('/api/reflexiones/', name='/api/reflexiones/ (inicio)').json()
+  File ""C:\Users\maico\Desktop\Repositorios\reflexIA_BackEnd\carga\.venv-carga\Lib\site-packages\requests\models.py"", line 1120, in json
+    raise RequestsJSONDecodeError(e.msg, e.doc, e.pos)
+",local
