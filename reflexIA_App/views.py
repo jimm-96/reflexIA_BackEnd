@@ -5,6 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.exceptions import ErrorDetail, NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -18,6 +19,7 @@ from .bloqueo_login import (
     segundos_de_bloqueo,
 )
 from .calificacion import aprueba, calcular_nota
+from .impulsos_ia import ImpulsoIAError, generar_impulso
 from .models import (
     Evaluacion,
     Innovacion,
@@ -54,6 +56,11 @@ from .serializers import (
 ESTUDIANTE = 'student'
 PROFESOR = 'teacher'
 ADMINISTRADOR = 'admin'
+
+
+class IAUnDisponible(APIException):
+    status_code = 503
+    default_code = 'ia_no_disponible'
 
 
 # ─────────────────────────────────────────────
@@ -456,6 +463,40 @@ class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
 
     # Permisos propios: sin ellos, una acción extra usaría `roles_lectura`
     # y el profesor guía también podría pedir impulsos.
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path='generar-impulso',
+        permission_classes=[EstaEnWhitelist, EsEstudiante],
+    )
+    def generar_impulso(self, request, pk=None):
+        """Genera orientación pedagógica con OpenRouter sin descontar intentos."""
+        propia = self.get_object()
+        confirmacion = request.data.get('confirmo_anonimizacion')
+        if confirmacion is not True:
+            raise ValidationError(
+                {'confirmo_anonimizacion': ['Confirma que revisaste y anonimizaste los datos sensibles.']}
+            )
+
+        if propia.intentos_usados >= propia.taller.intentos_maximos:
+            raise ValidationError(
+                f'Ya usaste los {propia.taller.intentos_maximos} intentos de revisión de este taller.'
+            )
+
+        minimo = 50
+        campos = ('contexto', 'descripcion', 'actores', 'relevancia')
+        if any(len((getattr(propia, campo) or '').strip()) < minimo for campo in campos):
+            raise ValidationError(
+                f'Cada uno de los cuatro pasos debe tener al menos {minimo} caracteres.'
+            )
+
+        try:
+            resultado = generar_impulso(propia)
+        except ImpulsoIAError as error:
+            raise IAUnDisponible(str(error)) from error
+
+        return Response(resultado)
+
     @action(detail=True, methods=['post'], permission_classes=[EstaEnWhitelist, EsEstudiante])
     def impulsos(self, request, pk=None):
         """

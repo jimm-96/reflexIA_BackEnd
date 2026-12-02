@@ -43,6 +43,15 @@ CSRF_TRUSTED_ORIGINS = config(
     'DJANGO_CSRF_TRUSTED_ORIGINS', default='', cast=Csv()
 )
 
+# Servicio externo de generación pedagógica (HU-02).
+OPENROUTER_API_KEY = config('OPENROUTER_API_KEY', default='')
+OPENROUTER_MODEL = config(
+    'OPENROUTER_MODEL',
+    default='openai/gpt-4o-mini',
+)
+OPENROUTER_TIMEOUT = config('OPENROUTER_TIMEOUT', default=7, cast=int)
+OPENROUTER_APP_URL = config('OPENROUTER_APP_URL', default='')
+
 # Render atiende HTTPS y reenvía a Django por HTTP: este encabezado indica
 # el protocolo original.
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

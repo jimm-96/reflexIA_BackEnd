@@ -5,8 +5,60 @@ Revisan el descuento de intentos, el límite del taller, quién puede pedirlo
 y qué datos recibe el estudiante.
 """
 
+from unittest import mock
+
 from .models import Reflexion, Retroalimentacion, Taller
 from .tests_permisos import PermisosTestCase
+
+
+class GeneracionImpulsoTests(PermisosTestCase):
+    def setUp(self):
+        super().setUp()
+        texto = 'Durante la clase, el docente pidió a los estudiantes describir la actividad antes de comenzar.'
+        self.reflexion = Reflexion.objects.create(
+            estudiante=self.estudiante,
+            taller=self.taller,
+            contexto=texto,
+            descripcion=texto,
+            actores=texto,
+            relevancia=texto,
+        )
+        self.endpoint = f'/api/reflexiones/{self.reflexion.pk}/generar-impulso/'
+
+    def test_requiere_confirmacion_de_anonimizacion(self):
+        response = self.cliente(self.estudiante).post(
+            self.endpoint, {'confirmo_anonimizacion': False}, format='json'
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('confirmo_anonimizacion', response.data['campos'])
+
+    @mock.patch('reflexIA_App.views.generar_impulso')
+    def test_devuelve_pistas_generadas_sin_descontar_intentos(self, generar):
+        generar.return_value = {
+            'comentario_general': 'Revisa cómo se relacionan las experiencias.',
+            'pistas': [
+                {'id': 'contexto-1', 'paso': 'contexto', 'mensaje': '¿Qué antecedentes tenía el grupo?'}
+            ],
+        }
+
+        response = self.cliente(self.estudiante).post(
+            self.endpoint, {'confirmo_anonimizacion': True}, format='json'
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['pistas'][0]['paso'], 'contexto')
+        self.reflexion.refresh_from_db()
+        self.assertEqual(self.reflexion.intentos_usados, 0)
+
+    def test_rechaza_relato_corto_sin_llamar_a_la_ia(self):
+        self.reflexion.contexto = 'Corto'
+        self.reflexion.save()
+        with mock.patch('reflexIA_App.views.generar_impulso') as generar:
+            response = self.cliente(self.estudiante).post(
+                self.endpoint, {'confirmo_anonimizacion': True}, format='json'
+            )
+        self.assertEqual(response.status_code, 400)
+        generar.assert_not_called()
 
 
 class ImpulsoTestCase(PermisosTestCase):
