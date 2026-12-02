@@ -310,6 +310,12 @@ class ImpulsoSerializer(serializers.Serializer):
     detalle_ia = DetalleIASerializer()
 
 
+class ConfirmarAnonimizacionSerializer(serializers.Serializer):
+    """Confirmación antes de enviar el relato anonimizado al proveedor de IA."""
+
+    confirmo_anonimizacion = serializers.BooleanField()
+
+
 class RetroalimentacionSerializer(serializers.ModelSerializer):
     correo_estudiante = serializers.EmailField(
         source='reflexion.estudiante.correo',

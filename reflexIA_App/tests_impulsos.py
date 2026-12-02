@@ -5,6 +5,8 @@ Revisan el descuento de intentos, el límite del taller, quién puede pedirlo
 y qué datos recibe el estudiante.
 """
 
+from unittest.mock import patch
+
 from .models import Reflexion, Retroalimentacion, Taller
 from .tests_permisos import PermisosTestCase
 
@@ -238,3 +240,62 @@ class ProteccionDeIntentosTests(ImpulsoTestCase):
         self.assertEqual(response.status_code, 400)
         self.reflexion.refresh_from_db()
         self.assertEqual(self.reflexion.taller, self.taller)
+
+
+class GenerarImpulsoEndpointTests(ImpulsoTestCase):
+    generate_endpoint = '/api/reflexiones/{}/generar-impulso/'
+
+    def generar(self, usuario=None, confirm=True):
+        return self.cliente(usuario or self.estudiante).post(
+            self.generate_endpoint.format(self.reflexion.pk),
+            {'confirmo_anonimizacion': confirm},
+            format='json',
+        )
+
+    @patch('reflexIA_App.views.generate_pedagogical_guidance')
+    def test_requiere_confirmacion_y_no_consumo_un_intento(self, generate):
+        response = self.generar(confirm=False)
+
+        self.assertEqual(response.status_code, 400)
+        generate.assert_not_called()
+        self.assertEqual(self.intentos_usados(), 0)
+        self.assertFalse(self.reflexion.retroalimentaciones.exists())
+
+    @patch('reflexIA_App.views.generate_pedagogical_guidance')
+    def test_retorna_orientaciones_sin_persistir_ni_consumir_intento(self, generate):
+        generate.return_value = {
+            'comentario_general': 'Profundiza tu análisis.',
+            'pistas': [{
+                'id': 'ia-contexto-1',
+                'paso': 'contexto',
+                'mensaje': '¿Qué antecedentes ayudarían a comprender la situación?',
+            }],
+        }
+
+        response = self.generar()
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(response.data['pistas']), 1)
+        generate.assert_called_once()
+        self.assertEqual(self.intentos_usados(), 0)
+        self.assertFalse(self.reflexion.retroalimentaciones.exists())
+
+    @patch('reflexIA_App.impulsos_ia.urlopen')
+    def test_bloquea_identificadores_antes_de_enviar_al_proveedor(self, urlopen_mock):
+        self.reflexion.contexto = 'La estudiante Ana Pérez contó lo ocurrido.'
+        self.reflexion.save()
+
+        response = self.generar()
+
+        self.assertEqual(response.status_code, 400)
+        urlopen_mock.assert_not_called()
+        self.assertEqual(self.intentos_usados(), 0)
+
+    @patch('reflexIA_App.views.generate_pedagogical_guidance')
+    def test_restringe_la_generacion_al_estudiante_dueño(self, generate):
+        ajeno = self.generar(usuario=self.otro_estudiante)
+        docente = self.generar(usuario=self.profesor)
+
+        self.assertEqual(ajeno.status_code, 404)
+        self.assertEqual(docente.status_code, 403)
+        generate.assert_not_called()

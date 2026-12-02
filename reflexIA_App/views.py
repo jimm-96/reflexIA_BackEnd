@@ -4,7 +4,7 @@ from rest_framework import filters, viewsets
 from rest_framework.decorators import action
 from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
-from rest_framework.exceptions import ErrorDetail, NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, ErrorDetail, NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -18,6 +18,11 @@ from .bloqueo_login import (
     segundos_de_bloqueo,
 )
 from .calificacion import aprueba, calcular_nota
+from .impulsos_ia import (
+    ImpulseGenerationError,
+    SensitiveNarrativeError,
+    generate_pedagogical_guidance,
+)
 from .models import (
     Evaluacion,
     Innovacion,
@@ -36,6 +41,7 @@ from .permissions import (
     obtener_usuario_reflexia,
 )
 from .serializers import (
+    ConfirmarAnonimizacionSerializer,
     EstudianteSerializer,
     EvaluacionSerializer,
     ImpulsoSerializer,
@@ -54,6 +60,12 @@ from .serializers import (
 ESTUDIANTE = 'student'
 PROFESOR = 'teacher'
 ADMINISTRADOR = 'admin'
+
+
+class ServicioIAUnavailable(APIException):
+    status_code = 503
+    default_code = 'ia_no_disponible'
+    default_detail = 'El servicio de IA no está disponible.'
 
 
 # ─────────────────────────────────────────────
@@ -453,6 +465,34 @@ class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
         if self.es_estudiante():
             raise PermissionDenied('No puedes eliminar tus reflexiones.')
         instance.delete()
+
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path='generar-impulso',
+        permission_classes=[EstaEnWhitelist, EsEstudiante],
+    )
+    def generar_impulso(self, request, pk=None):
+        """Genera orientaciones pedagógicas con material del proyecto (RAG)."""
+        reflexion = self.get_object()
+        if not self.es_estudiante():
+            raise PermissionDenied('Solo un estudiante puede pedir un impulso.')
+
+        confirmacion = ConfirmarAnonimizacionSerializer(data=request.data)
+        confirmacion.is_valid(raise_exception=True)
+        if not confirmacion.validated_data['confirmo_anonimizacion']:
+            raise ValidationError(
+                'Confirma que revisaste y anonimizaste el relato antes de pedir un impulso.'
+            )
+
+        try:
+            orientacion = generate_pedagogical_guidance(reflexion)
+        except SensitiveNarrativeError as error:
+            raise ValidationError(str(error)) from error
+        except ImpulseGenerationError as error:
+            raise ServicioIAUnavailable(str(error)) from error
+
+        return Response(orientacion)
 
     # Permisos propios: sin ellos, una acción extra usaría `roles_lectura`
     # y el profesor guía también podría pedir impulsos.

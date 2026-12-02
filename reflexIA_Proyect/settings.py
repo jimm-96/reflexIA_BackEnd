@@ -81,6 +81,12 @@ CORS_ALLOWED_ORIGINS = config(
     'CORS_ALLOWED_ORIGINS', default='http://localhost:5173', cast=Csv()
 )
 
+# La clave de OpenRouter solo existe en el backend; no se expone al navegador.
+OPENROUTER_API_KEY = config('OPENROUTER_API_KEY', default='')
+OPENROUTER_MODEL = config('OPENROUTER_MODEL', default='openrouter/free')
+OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1/chat/completions'
+OPENROUTER_TIMEOUT_SECONDS = 7
+
 
 # Application definition
 
