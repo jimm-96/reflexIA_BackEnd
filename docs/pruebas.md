@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **211 pruebas en 10 archivos, todas pasan.**
+Al cierre de este documento: **219 pruebas en 11 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -47,11 +47,12 @@ Al cierre de este documento: **211 pruebas en 10 archivos, todas pasan.**
 | [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (raíz, salud, login de la API navegable, CORS, HTTPS y backend de TiDB) | 17 | B-3, B-6 y B-7 |
 | [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 8 | B-5 |
-| [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso y protección de los intentos | 17 | B-I2 |
+| [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso y protección de los intentos | 21 | B-I2 |
+| [`tests_impulsos_ia.py`](#tests_impulsos_iapy-orientación-ia-y-recuperación-de-materiales) | Orientación IA, privacidad y recuperación de materiales | 4 | HU-02 |
 | [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 13 | B-10 |
 | [`tests_calificacion.py`](#tests_calificacionpy-nota-del-cuestionario) | Regla de la nota del cuestionario | 9 | B-Q1 |
 | [`tests_rendir.py`](#tests_rendirpy-rendir-el-cuestionario) | Rendir el cuestionario: el servidor corrige y guarda el intento | 23 | B-Q1 |
-| **Total** | 52 unitarias y 159 de integración | **211** | |
+| **Total** | 56 unitarias y 163 de integración | **219** | |
 
 ---
 
@@ -529,7 +530,7 @@ Comando: `python manage.py test reflexIA_App.tests_datos_iniciales.LoaddataTests
 
 ## `tests_impulsos.py`: El Impulso y protección de intentos
 
-`POST /api/reflexiones/<id>/impulsos/` y las reglas que impiden saltarse el límite de intentos. **17 pruebas.** Tarea: B-I2.
+`POST /api/reflexiones/<id>/impulsos/`, la generación de orientaciones y las reglas que impiden saltarse el límite de intentos. **21 pruebas.** Tarea: B-I2.
 
 ```bash
 python manage.py test reflexIA_App.tests_impulsos
@@ -572,6 +573,34 @@ Formas de saltarse el límite. Comando: `python manage.py test reflexIA_App.test
 | `test_el_estudiante_no_hace_otros_cambios_de_estado` | Integración | Los demás cambios responden 400. |
 | `test_una_reflexion_nueva_parte_como_borrador` | Integración | No puede nacer enviada ni revisada. |
 | `test_el_estudiante_no_cambia_el_taller` | Integración | No puede liberar un taller para reiniciar intentos. |
+
+### `GenerarImpulsoEndpointTests`
+
+La orientación se genera sin persistir ni descontar un intento; también se comprueban la confirmación, los permisos y el bloqueo de datos identificables.
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_requiere_confirmacion_y_no_consumo_un_intento` | Integración | Sin confirmación no llama al proveedor ni consume intentos. |
+| `test_retorna_orientaciones_sin_persistir_ni_consumir_intento` | Integración | Devuelve orientaciones sin crear retroalimentación. |
+| `test_bloquea_identificadores_antes_de_enviar_al_proveedor` | Integración | RUT/nombres detectables se bloquean antes de OpenRouter. |
+| `test_restringe_la_generacion_al_estudiante_dueño` | Integración | Otro estudiante recibe 404 y el docente 403. |
+
+---
+
+## `tests_impulsos_ia.py`: orientación IA y recuperación de materiales
+
+Pruebas unitarias de recuperación RAG, verificación local de identificadores y formato/configuración de OpenRouter. **4 pruebas.**
+
+```bash
+python manage.py test reflexIA_App.tests_impulsos_ia
+```
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_recupera_ciclo_y_material_del_taller_sin_incluir_otros_talleres` | Unitaria | Recupera ciclo, material pertinente y bibliografía del taller solicitado. |
+| `test_bloquea_rut_y_nombres_identificados_por_contexto` | Unitaria | Rechaza RUT, nombres de estudiante/docente y establecimiento detectables. |
+| `test_sends_retrieved_material_and_returns_validated_questions` | Unitaria | Envía contexto recuperado y valida las orientaciones devueltas por OpenRouter. |
+| `test_requires_backend_api_key` | Unitaria | Sin clave de backend falla explícitamente. |
 
 ---
 

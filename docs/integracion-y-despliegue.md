@@ -101,8 +101,8 @@ Un sistema acotado pero bien conectado vale más que uno grande a medio integrar
 
 | Funcionalidad | Dónde queda | Motivo |
 |---|---|---|
-| Detección de datos sensibles (HU-05) | Frontend → OpenRouter | No hay recurso de backend; queda como evolución (GAP-06). |
-| Generación de "El Impulso" | Frontend (`impulseGenerator`, simulado) | La IA real es evolución (GAP-07). El impulso **sí se guarda** en el backend (B-I2). |
+| Detección de datos sensibles (HU-05) | Frontend, reglas locales | No envía borradores a terceros; es heurística y requiere revisión manual. |
+| Generación de "El Impulso" | Backend → OpenRouter, con recuperación de material (RAG) | Implementada en la rama `feature/rag-impulse-openrouter`; no es fine-tuning y requiere configurar la clave del proveedor antes del despliegue. |
 
 Todo lo demás pasa a la API (sección 6), incluidos el **inicio de sesión** (cuentas de Django) y la **estructura configurable de talleres** (B-9).
 
@@ -722,9 +722,9 @@ Notas:
 3. Vercel → **Add New → Project** → importar `reflexIA` → Framework **Vite** (lo detecta solo):
    - Build Command: `npm run build`.
    - Output: `dist`.
-4. Variables de entorno en Vercel: `VITE_API_URL=https://reflexia-backend.onrender.com/api`, y `VITE_OPENROUTER_API_KEY`.
-   - Vite **incrusta** estas variables al compilar, así que cambiarlas exige volver a desplegar (**Redeploy**).
-   - Todo lo que empieza con `VITE_` queda visible en el navegador: nunca pongan ahí una clave del backend.
+4. Variable de entorno en Vercel: `VITE_API_URL=https://reflexia-backend.onrender.com/api`.
+   - Vite **incrusta** esta variable al compilar, así que cambiarla exige volver a desplegar (**Redeploy**).
+   - Configura `OPENROUTER_API_KEY` y opcionalmente `OPENROUTER_MODEL` en los secretos del backend (Render), nunca en Vercel ni con prefijo `VITE_`.
 5. **CORS en producción (Estudiante 1):** en Render, cambiar `CORS_ALLOWED_ORIGINS` a `http://localhost:5173,https://reflex-ia-iota.vercel.app`. La URL va exacta, con `https://` y sin `/` al final.
 6. Probar el sitio completo **desde la URL de Vercel**:
    - entrar con un usuario de cada rol;

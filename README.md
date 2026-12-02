@@ -423,6 +423,7 @@ El análisis de un incidente crítico que cada estudiante escribe en un taller (
 | GET | `/api/reflexiones/<id>/` | Muestra una reflexión |
 | PUT / PATCH | `/api/reflexiones/<id>/` | Modifica una reflexión (por ejemplo, la envía) |
 | DELETE | `/api/reflexiones/<id>/` | Elimina una reflexión (el estudiante no puede) |
+| POST | `/api/reflexiones/<id>/generar-impulso/` | Genera orientaciones con OpenRouter y contexto recuperado de los materiales del proyecto; no persiste ni consume intentos |
 | POST | `/api/reflexiones/<id>/impulsos/` | Guarda "El Impulso" y descuenta un intento (solo el estudiante dueño) |
 
 * **Payload esperado (JSON):**
@@ -444,7 +445,15 @@ El análisis de un incidente crítico que cada estudiante escribe en un taller (
 * **Validaciones:** `estudiante` es el id de un usuario autorizado con rol `student`; `taller` es el id de un taller existente; un estudiante tiene una sola reflexión por taller. Si no se cumple, la API responde `400 Bad Request` con el motivo.
 * **Reglas del estudiante:** la reflexión nace como `draft`, solo puede pasar a `submitted`, no puede cambiar de taller ni eliminarse. Guardar un borrador nunca descuenta intentos.
 
-**Impulsos (`POST /api/reflexiones/<id>/impulsos/`).** El frontend genera el impulso; el servidor lo guarda junto con una copia del relato (incluidas las `respuestas`) y descuenta un intento. Hay que guardar el borrador antes de pedirlo.
+**Generación (`POST /api/reflexiones/<id>/generar-impulso/`).** El estudiante confirma la revisión de anonimización; el backend comprueba RUT, correos, teléfonos y nombres/establecimientos detectables. Si pasa, recupera síntesis del ciclo reflexivo, la fundamentación y el taller correspondiente desde `reflexIA_App/impulsos_ia.py`, y llama a OpenRouter. Devuelve preguntas abiertas; todavía no guarda ni descuenta el intento. La verificación local no garantiza detectar todos los identificadores.
+
+```json
+{ "confirmo_anonimizacion": true }
+```
+
+Configura `OPENROUTER_API_KEY` como secreto del backend y, opcionalmente, `OPENROUTER_MODEL` (por defecto `openrouter/free`). El timeout del proveedor es 7 segundos. No configures la clave como variable `VITE_`.
+
+**Impulsos (`POST /api/reflexiones/<id>/impulsos/`).** El frontend registra la orientación generada; el servidor la guarda junto con una copia del relato (incluidas las `respuestas`) y descuenta un intento. Hay que guardar el borrador antes de pedirla.
 
 ```json
 {
