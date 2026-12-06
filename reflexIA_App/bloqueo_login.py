@@ -9,6 +9,8 @@ Sin límite, un programa podría probar miles de contraseñas por minuto. Aquí:
   LOGIN_BLOQUEO_MINUTOS (6): el login responde 429 aunque la contraseña sea
   correcta, y dice cuántos minutos faltan.
 - Un login correcto borra los intentos fallidos.
+- Crear una contraseña nueva con el enlace del correo borra los intentos y
+  el bloqueo: quien recuperó su contraseña puede entrar de inmediato.
 
 Se cuenta por **correo**, no por IP: en el laboratorio varios computadores
 salen con la misma IP, y así un estudiante no bloquea a sus compañeros.
@@ -94,6 +96,11 @@ def registrar_fallo(correo):
 
 def limpiar_fallos(correo):
     cache.delete(_clave_fallos(correo))
+
+
+def desbloquear(correo):
+    """Borra los intentos fallidos y el bloqueo del correo."""
+    cache.delete_many([_clave_fallos(correo), _clave_bloqueo(correo)])
 
 
 def mensaje_de_fallo(restantes):

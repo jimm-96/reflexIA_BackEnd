@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **276 pruebas en 11 archivos, todas pasan.**
+Al cierre de este documento: **278 pruebas en 11 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -43,7 +43,7 @@ Al cierre de este documento: **276 pruebas en 11 archivos, todas pasan.**
 |---|---|---|---|
 | [`tests_permisos.py`](#tests_permisospy-autenticación-y-permisos-por-rol) | Autenticación y permisos por rol | 37 | etapa 9 y B-8 |
 | [`tests_cuentas.py`](#tests_cuentaspy-cuentas-y-sesiones) | Cuentas y sesiones | 39 | B-4 |
-| [`tests_contrasenas.py`](#tests_contrasenaspy-contraseñas-por-correo) | Contraseñas por correo: invitación automática, reenvío, crear, recuperar y cambiar la contraseña | 51 | CAM-05 |
+| [`tests_contrasenas.py`](#tests_contrasenaspy-contraseñas-por-correo) | Contraseñas por correo: invitación automática, reenvío, crear, recuperar y cambiar la contraseña | 53 | CAM-05 |
 | [`tests_errores.py`](#tests_errorespy-formato-uniforme-de-errores) | Formato uniforme de errores | 21 | etapa 10 y C-2 |
 | [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (raíz, salud, login de la API navegable, CORS, HTTPS y backend de TiDB) | 17 | B-3, B-6 y B-7 |
 | [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
@@ -52,7 +52,7 @@ Al cierre de este documento: **276 pruebas en 11 archivos, todas pasan.**
 | [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 13 | B-10 |
 | [`tests_calificacion.py`](#tests_calificacionpy-nota-del-cuestionario) | Regla de la nota del cuestionario | 9 | B-Q1 |
 | [`tests_rendir.py`](#tests_rendirpy-rendir-el-cuestionario) | Rendir el cuestionario: el servidor corrige y guarda el intento | 23 | B-Q1 |
-| **Total** | 63 unitarias y 213 de integración | **276** | |
+| **Total** | 63 unitarias y 215 de integración | **278** | |
 
 ---
 
@@ -262,7 +262,7 @@ Bloqueo tras contraseñas incorrectas (`bloqueo_login.py`). Comando: `python man
 
 ## `tests_contrasenas.py`: Contraseñas por correo
 
-La invitación sale sola al autorizar un correo; reenvío desde la whitelist; crear, recuperar y cambiar la contraseña ([correo-brevo.md](./correo-brevo.md)). Ninguna prueba envía correos de verdad: Django los guarda en `mail.outbox`. Para simular que Brevo falla, se reemplaza el envío por uno que lanza un error. **51 pruebas.** Tarea: CAM-05.
+La invitación sale sola al autorizar un correo; reenvío desde la whitelist; crear, recuperar y cambiar la contraseña ([correo-brevo.md](./correo-brevo.md)). Ninguna prueba envía correos de verdad: Django los guarda en `mail.outbox`. Para simular que Brevo falla, se reemplaza el envío por uno que lanza un error. **53 pruebas.** Tarea: CAM-05.
 
 ```bash
 python manage.py test reflexIA_App.tests_contrasenas
@@ -335,6 +335,8 @@ El campo `cuenta_activada` de `/api/usuarios/`. Comando: `python manage.py test 
 | `test_un_enlace_alterado_no_sirve` | Integración | Un token inventado, un `uid` mal formado o de una cuenta inexistente responden `enlace_invalido`. |
 | `test_rechaza_una_contrasena_debil` | Integración | Corta, común, solo números o igual al correo: `400` con el motivo en `campos.password`. |
 | `test_faltan_datos` | Integración | Sin datos, `400` con `uid`, `token` y `password` en `campos`. |
+| `test_desbloquea_el_login_al_crear_la_contrasena` | Integración | Un correo bloqueado por 5 contraseñas incorrectas puede entrar apenas crea la nueva con el enlace. |
+| `test_un_enlace_invalido_no_desbloquea_el_login` | Integración | Un enlace inválido no quita el bloqueo del login. |
 | `test_cierra_las_sesiones_abiertas` | Integración | Al crear la contraseña se borra el token de esa cuenta. |
 | `test_no_sirve_para_un_superusuario` | Integración | Un enlace de un superusuario responde `enlace_invalido`. |
 | `test_un_token_de_sesion_vencido_no_la_bloquea` | Integración | Es pública: un encabezado `Authorization` inválido no la hace fallar. |
