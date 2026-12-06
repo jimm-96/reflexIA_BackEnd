@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **211 pruebas en 10 archivos, todas pasan.**
+Al cierre de este documento: **265 pruebas en 11 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -43,15 +43,16 @@ Al cierre de este documento: **211 pruebas en 10 archivos, todas pasan.**
 |---|---|---|---|
 | [`tests_permisos.py`](#tests_permisospy-autenticación-y-permisos-por-rol) | Autenticación y permisos por rol | 37 | etapa 9 y B-8 |
 | [`tests_cuentas.py`](#tests_cuentaspy-cuentas-y-sesiones) | Cuentas y sesiones | 28 | B-4 |
+| [`tests_contrasenas.py`](#tests_contrasenaspy-contraseñas-por-correo) | Contraseñas por correo: invitación automática, reenvío, crear, recuperar y cambiar la contraseña | 51 | CAM-05 |
 | [`tests_errores.py`](#tests_errorespy-formato-uniforme-de-errores) | Formato uniforme de errores | 21 | etapa 10 y C-2 |
 | [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (raíz, salud, login de la API navegable, CORS, HTTPS y backend de TiDB) | 17 | B-3, B-6 y B-7 |
 | [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 8 | B-5 |
-| [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso y protección de los intentos | 17 | B-I2 |
+| [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso y protección de los intentos | 20 | B-I2 |
 | [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 13 | B-10 |
 | [`tests_calificacion.py`](#tests_calificacionpy-nota-del-cuestionario) | Regla de la nota del cuestionario | 9 | B-Q1 |
 | [`tests_rendir.py`](#tests_rendirpy-rendir-el-cuestionario) | Rendir el cuestionario: el servidor corrige y guarda el intento | 23 | B-Q1 |
-| **Total** | 52 unitarias y 159 de integración | **211** | |
+| **Total** | 63 unitarias y 202 de integración | **265** | |
 
 ---
 
@@ -240,6 +241,114 @@ Bloqueo tras contraseñas incorrectas (`bloqueo_login.py`). Comando: `python man
 | `test_el_correo_se_cuenta_sin_mayusculas` | Integración | Los fallos se cuentan por correo sin importar las mayúsculas. |
 | `test_el_bloqueo_de_un_correo_no_afecta_a_otro` | Integración | Bloquear un correo no afecta a otro. |
 | `test_un_formulario_incompleto_no_cuenta_como_intento` | Integración | Un formulario sin contraseña no cuenta como intento fallido. |
+
+## `tests_contrasenas.py`: Contraseñas por correo
+
+La invitación sale sola al autorizar un correo; reenvío desde la whitelist; crear, recuperar y cambiar la contraseña ([correo-brevo.md](./correo-brevo.md)). Ninguna prueba envía correos de verdad: Django los guarda en `mail.outbox`. Para simular que Brevo falla, se reemplaza el envío por uno que lanza un error. **51 pruebas.** Tarea: CAM-05.
+
+```bash
+python manage.py test reflexIA_App.tests_contrasenas
+```
+
+### `InvitacionAutomaticaTests`
+
+Cuándo sale la invitación (`signals.py`). Usa `captureOnCommitCallbacks` para ejecutar lo que espera a que se confirme el guardado. Comando: `python manage.py test reflexIA_App.tests_contrasenas.InvitacionAutomaticaTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_autorizar_un_correo_envia_la_invitacion` | Unitaria | Autorizar un correo envía la invitación: destinatario, asunto, `Reply-To`, 72 horas y el enlace en el texto y en el HTML. |
+| `test_no_sale_ningun_correo_si_el_guardado_falla` | Unitaria | Si la transacción se deshace, no sale ningún correo. |
+| `test_un_envio_fallido_no_deshace_la_autorizacion` | Unitaria | Si Brevo falla, el correo y su cuenta quedan guardados, con el error anotado. |
+| `test_no_invita_a_una_cuenta_que_ya_tiene_contrasena` | Unitaria | Una cuenta que ya tenía contraseña no recibe invitación. |
+| `test_no_invita_a_un_superusuario` | Unitaria | La cuenta de un superusuario nunca recibe invitación. |
+| `test_autorizar_un_correo_ya_revocado_no_invita` | Unitaria | Un correo creado como revocado no recibe invitación. |
+| `test_editar_sin_cambiar_el_correo_ni_el_estado_no_invita` | Unitaria | Cambiar el rol no reenvía la invitación. |
+| `test_restablecer_un_correo_revocado_invita_si_nunca_creo_su_contrasena` | Unitaria | Restablecer un correo revocado sin contraseña lo invita. |
+| `test_restablecer_no_invita_si_ya_creo_su_contrasena` | Unitaria | Restablecer un correo que ya tiene contraseña no lo invita. |
+| `test_corregir_el_correo_invita_a_la_direccion_nueva` | Unitaria | Corregir el correo invita a la dirección nueva. |
+| `test_un_fixture_no_invita` | Unitaria | Un guardado de `loaddata` (`raw=True`) no envía invitaciones. |
+
+### `InvitacionEnLaApiTests`
+
+El campo `invitacion` de la respuesta de `/api/usuarios/`. Usa `TransactionTestCase`: como en el servidor, cada guardado se confirma de inmediato y el correo sale antes de armar la respuesta. Comando: `python manage.py test reflexIA_App.tests_contrasenas.InvitacionEnLaApiTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_autorizar_responde_que_la_invitacion_salio` | Integración | `POST /api/usuarios/` responde `201` con `invitacion: {"enviada": true}` y `cuenta_activada: false`. |
+| `test_si_el_envio_falla_se_autoriza_igual_y_responde_el_error` | Integración | Si Brevo falla, responde `201` igual, con `invitacion` en el formato de errores (`correo_no_enviado`). |
+| `test_la_carga_masiva_envia_un_correo_por_peticion` | Integración | Tres `POST` seguidos, como la carga masiva del frontend, envían tres correos. |
+| `test_restablecer_por_patch_responde_la_invitacion` | Integración | Restablecer con `PATCH` responde el resultado de la invitación. |
+| `test_editar_otra_cosa_responde_invitacion_null` | Integración | Cambiar el rol responde `invitacion: null` y no envía nada. |
+
+### `CuentaActivadaTests`
+
+El campo `cuenta_activada` de `/api/usuarios/`. Comando: `python manage.py test reflexIA_App.tests_contrasenas.CuentaActivadaTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_la_lista_dice_que_cuentas_estan_activadas` | Integración | `true` si la cuenta tiene contraseña y `false` si su invitación está pendiente. |
+| `test_la_lista_no_hace_una_consulta_por_correo` | Integración | Listar 6 correos hace las mismas consultas que listar 1. |
+| `test_cuenta_activada_es_de_solo_lectura` | Integración | Enviar `cuenta_activada` no cambia nada. |
+
+### `ReenviarInvitacionTests`
+
+`POST /api/usuarios/<id>/invitar/`. Comando: `python manage.py test reflexIA_App.tests_contrasenas.ReenviarInvitacionTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_reenvia_la_invitacion_a_una_cuenta_pendiente` | Integración | Responde `200` y envía la invitación. |
+| `test_rechaza_una_cuenta_que_ya_creo_su_contrasena` | Integración | Responde `409` con `cuenta_activada` y no envía nada. |
+| `test_rechaza_un_correo_revocado` | Integración | Responde `409` con `acceso_revocado`. |
+| `test_si_brevo_falla_responde_503` | Integración | Responde `503` con `correo_no_enviado`. |
+| `test_solo_el_administrador_puede_reenviar` | Integración | Estudiante y profesor guía reciben `403`. |
+| `test_sin_sesion_responde_401` | Integración | Sin sesión responde `401`. |
+
+### `CrearContrasenaTests`
+
+`POST /api/auth/crear-contrasena/`. Para el vencimiento se adelanta el reloj del generador de tokens. Comando: `python manage.py test reflexIA_App.tests_contrasenas.CrearContrasenaTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_crea_la_contrasena_y_puede_iniciar_sesion` | Integración | Con el enlace se crea la contraseña, y con ella se inicia sesión. |
+| `test_sirve_con_el_enlace_del_correo_de_invitacion` | Integración | El enlace que trae el correo de invitación sirve. |
+| `test_el_enlace_sirve_una_sola_vez` | Integración | Usado una vez, responde `400` con `enlace_invalido`. |
+| `test_el_enlace_vence_a_las_72_horas` | Integración | Pasadas 72 horas, responde `enlace_invalido`. |
+| `test_antes_de_las_72_horas_el_enlace_sirve` | Integración | A las 71 horas todavía sirve. |
+| `test_un_enlace_alterado_no_sirve` | Integración | Un token inventado, un `uid` mal formado o de una cuenta inexistente responden `enlace_invalido`. |
+| `test_rechaza_una_contrasena_debil` | Integración | Corta, común, solo números o igual al correo: `400` con el motivo en `campos.password`. |
+| `test_faltan_datos` | Integración | Sin datos, `400` con `uid`, `token` y `password` en `campos`. |
+| `test_cierra_las_sesiones_abiertas` | Integración | Al crear la contraseña se borra el token de esa cuenta. |
+| `test_no_sirve_para_un_superusuario` | Integración | Un enlace de un superusuario responde `enlace_invalido`. |
+| `test_un_token_de_sesion_vencido_no_la_bloquea` | Integración | Es pública: un encabezado `Authorization` inválido no la hace fallar. |
+
+### `RecuperarContrasenaTests`
+
+`POST /api/auth/recuperar/`. Cada prueba parte con la caché vacía, donde viven los límites. Comando: `python manage.py test reflexIA_App.tests_contrasenas.RecuperarContrasenaTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_envia_el_enlace_a_una_cuenta_activada` | Integración | Una cuenta con contraseña recibe el correo de recuperación. |
+| `test_el_enlace_permite_crear_una_nueva_contrasena` | Integración | El enlace del correo cambia la contraseña. |
+| `test_a_una_cuenta_pendiente_le_envia_la_invitacion` | Integración | Una cuenta sin contraseña recibe la invitación. |
+| `test_responde_lo_mismo_exista_o_no_el_correo` | Integración | Un correo inexistente, revocado o de otro dominio recibe la misma respuesta, sin correo. |
+| `test_no_envia_a_una_cuenta_administrada_a_mano` | Integración | Un superusuario no recibe el enlace. |
+| `test_un_envio_fallido_responde_lo_mismo` | Integración | Si Brevo falla, la respuesta es la misma. |
+| `test_el_correo_se_busca_sin_mayusculas` | Integración | `"  ACTIVA@UCEN.CL "` encuentra `activa@ucen.cl`. |
+| `test_un_correo_mal_escrito_responde_400` | Integración | Un correo con mal formato responde `400` con `campos.correo`. |
+| `test_limite_de_3_por_hora_para_un_correo` | Integración | El cuarto pedido para un correo responde `429` con `Retry-After`; otro correo puede seguir. |
+| `test_limite_de_10_por_hora_desde_una_ip` | Integración | El pedido 11 desde una IP responde `429`. |
+
+### `CambiarContrasenaTests`
+
+`POST /api/auth/cambiar-contrasena/`. Comando: `python manage.py test reflexIA_App.tests_contrasenas.CambiarContrasenaTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_cambia_la_contrasena_y_entrega_un_token_nuevo` | Integración | Cambia la contraseña y entrega un token nuevo; el anterior responde `401`. |
+| `test_rechaza_si_la_contrasena_actual_es_incorrecta` | Integración | `400` con `campos.password_actual`, sin cambiar nada. |
+| `test_rechaza_una_contrasena_nueva_debil` | Integración | `400` con `campos.password_nueva`. |
+| `test_sin_sesion_responde_401` | Integración | Sin sesión responde `401`. |
+| `test_un_correo_revocado_no_puede_cambiarla` | Integración | Un correo revocado recibe `403`. |
 
 ## `tests_errores.py`: Formato uniforme de errores
 

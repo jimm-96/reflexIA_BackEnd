@@ -78,7 +78,12 @@ Un estudiante que lista `/api/preguntas/` recibe las alternativas **sin** el cam
 | POST | `/api/auth/token/` | Recibe `username` y `password` y devuelve el token y cuándo vence. | No |
 | GET | `/api/auth/yo/` | Devuelve `id` (de la whitelist), correo, nombre y rol de quien hace la petición. Equivale a `restoreSession` del frontend (`authService.ts`). | Sí |
 | POST | `/api/auth/salir/` | Cierra la sesión: borra el token. | Sí (basta la sesión; no exige whitelist) |
+| POST | `/api/auth/crear-contrasena/` | Recibe `uid`, `token` (del enlace del correo) y `password`, y guarda la contraseña. | No |
+| POST | `/api/auth/recuperar/` | Recibe `correo` y envía un enlace para crear una nueva contraseña. Siempre responde lo mismo, exista o no el correo. | No (10 por hora por IP, 3 por hora por correo) |
+| POST | `/api/auth/cambiar-contrasena/` | Recibe `password_actual` y `password_nueva`, y devuelve un token nuevo. | Sí |
 | — | `/api-auth/login/` | Login de sesión para la API navegable de DRF (botón "Log in"). | No |
+
+Al autorizar un correo, su cuenta recibe una invitación para crear la contraseña. El flujo completo por correo está en [correo-brevo.md](./correo-brevo.md), sección 7.
 
 Ejemplo:
 
@@ -117,7 +122,9 @@ Autorizar un correo no bastaba para entrar: también había que crear a mano su 
 
 Nunca se toca la cuenta de un superusuario o de alguien del staff.
 
-**Contraseña:** mientras no exista la activación por correo (CAM-05), la pone el administrador en `/admin/` → **Usuarios**. La app no pide contraseñas al autorizar.
+**Contraseña:** al autorizar el correo, la cuenta recibe una invitación por correo para crearla ([correo-brevo.md](./correo-brevo.md)). Como respaldo, un superusuario puede ponerla en `/admin/` → **Usuarios**.
+
+**Cuentas de prueba con correos que no existen:** autorizar un correo envía una invitación real si hay `BREVO_API_KEY`. Para no enviar a una dirección inexistente (rebota y gasta el cupo diario), crear primero en `/admin/` → **Usuarios** la cuenta de Django con ese correo como nombre de usuario y su contraseña, y después autorizar el correo: una cuenta que ya tiene contraseña no recibe invitación.
 
 Las señales solo actúan al guardar o eliminar. Los correos que ya estaban en la whitelist antes de este cambio no tienen cuenta automática: basta con abrirlos en `/admin/` y guardarlos una vez.
 
@@ -204,7 +211,7 @@ Cada commit deja las pruebas en verde. El commit 1 va primero porque, desde el c
 El proyecto dejó Firebase (27-11-2026): el frontend inicia sesión con este mismo login de Django. Lo pendiente está en [integracion-y-despliegue.md](./integracion-y-despliegue.md):
 
 - ~~Cuentas y sesiones (B-4) y CORS (B-3).~~ **Resueltos:** ver [Cuentas y sesiones](#cuentas-y-sesiones-tarea-b-4) y el PR #17.
-- **Activación de la cuenta por correo (CAM-05):** hoy el administrador pone la contraseña en `/admin/`. Requiere configurar un servicio de correo.
+- ~~Activación de la cuenta por correo (CAM-05).~~ **Resuelto en el backend:** invitación automática, recuperación y cambio de contraseña con Brevo ([correo-brevo.md](./correo-brevo.md)). Falta el frontend.
 - ~~Lectura de estudiantes para el profesor guía (B-8).~~ **Resuelto:** `/api/estudiantes/`, de solo lectura; `/api/usuarios/` sigue siendo solo del administrador.
 - ~~Permisos por campo (B-I2).~~ **Resuelto:** `intentos_usados` es de solo lectura y el estudiante no elimina reflexiones, no cambia su taller y solo las pasa de `draft` a `submitted`. Marcarlas como `reviewed` sigue sin endpoint para el profesor guía.
 - **Auditoría (RN-04, GAP-08):** no se registra quién hizo cada cambio.
