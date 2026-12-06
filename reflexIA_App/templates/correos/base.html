@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8"><title>ReflexIA</title></head>
+<body style="margin:0; padding:24px; background:#f4f4f5; font-family:Arial, Helvetica, sans-serif; color:#18181b;">
+  <div style="max-width:480px; margin:0 auto; background:#ffffff; border-radius:8px; padding:32px;">
+    <p style="margin:0 0 24px; font-size:20px; font-weight:bold;">ReflexIA</p>
+    {% block contenido %}{% endblock %}
+    <p style="margin:24px 0 0; font-size:13px; color:#52525b;">
+      Si el botón no funciona, copia este enlace en el navegador:<br>
+      <a href="{{ enlace }}" style="color:#2563eb; word-break:break-all;">{{ enlace }}</a>
+    </p>
+  </div>
+</body>
+</html>

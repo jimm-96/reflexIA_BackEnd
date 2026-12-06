@@ -1,0 +1,14 @@
+{% autoescape off %}Hola:
+
+Te dieron acceso a ReflexIA. Para entrar, primero crea tu contraseña en este enlace:
+
+{{ enlace }}
+
+El enlace vence en {{ horas }} horas y sirve una sola vez. Si venció, pide uno nuevo con "¿Olvidaste tu contraseña?" en el inicio de sesión.
+
+Para iniciar sesión, tu usuario es este mismo correo.
+
+Si no esperabas este correo, puedes ignorarlo.
+
+ReflexIA
+{% endautoescape %}

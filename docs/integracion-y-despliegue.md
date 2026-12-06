@@ -160,7 +160,7 @@ Backlog de toda la etapa. Cada fila es una tarea con su ID, el mismo que usa el 
 **Decisiones que conviene tomar al repartir**
 - **Commits por integrante:** la pauta exige 6 commits propios por persona en esta unidad. Repartan las tareas para que cada uno los alcance.
 - **Formato de las innovaciones:** el modelo `Innovacion` sigue un formato antiguo del frontend (categoría, desafío, actuación…). El frontend actual publica taller, nota, tipo de producto, trabajo y etiquetas. Propuesta: adaptar el backend al formato actual (B-9).
-- **Contraseña de los usuarios nuevos:** hasta tener la activación por correo (CAM-05), la cuenta se crea sin contraseña y el administrador la define en `/admin/` de Django. Propuesta: mantenerlo así y no pedir contraseñas en la app.
+- **Contraseña de los usuarios nuevos:** hasta tener la activación por correo (CAM-05), la cuenta se crea sin contraseña y el administrador la define en `/admin/` de Django. Propuesta: mantenerlo así y no pedir contraseñas en la app. **Actualización:** la activación por correo ya está en el backend ([correo-brevo.md](./correo-brevo.md)); falta el frontend.
 - **Datos guardados en el navegador:** los intentos y borradores actuales no se migran a la API; son datos de prueba.
 
 ### Decisiones (sección 1)
@@ -494,7 +494,7 @@ Y en `urls.py`, **antes** de la ruta comodín: `path('salud/', views.SaludView.a
 El login ya existe (`POST /api/auth/token/`). Falta lo necesario para usarlo en producción.
 
 1. **La cuenta se crea con la whitelist.** Al crear un `UsuarioAutorizado` (API o admin), crear la cuenta de Django con **nombre de usuario = correo en minúsculas** y sin contraseña utilizable. Al eliminarlo, borrar también la cuenta, para que no queden token ni contraseña antiguos si el correo se vuelve a autorizar. La revocación ya la cubre `EstaEnWhitelist`.
-2. **Contraseña.** Mientras no exista la activación por correo, la define el administrador en `/admin/` → **Usuarios**. La activación (CAM-05) puede usar `default_token_generator` de Django y requiere configurar un servicio de correo.
+2. **Contraseña.** Al autorizar el correo, la cuenta recibe una invitación para crearla (CAM-05, con `default_token_generator` y Brevo: ver [correo-brevo.md](./correo-brevo.md)). Como respaldo, la define un superusuario en `/admin/` → **Usuarios**.
 3. **Cerrar sesión:** `POST /api/auth/salir/` borra el token. Como DRF entrega un token por usuario, cierra la sesión en todos sus equipos.
 4. **Vencimiento:** el token de DRF no vence. Una subclase de `TokenAuthentication` puede rechazar los más antiguos que un plazo acordado y la vista de login debe entregar uno nuevo.
 5. **Límite de intentos de contraseña:** la vista `obtain_auth_token` no tiene límite. Hay que usar una subclase de `ObtainAuthToken` con `throttle_classes`, y poder subir el límite por variable de entorno para las pruebas de carga.
@@ -823,7 +823,7 @@ pip install locust
 pip freeze > requirements-carga.txt
 ```
 
-Cuentas de carga: crear en `/admin/` (local y producción) dos cuentas de Django con contraseña y su correo en la whitelist, `carga-estudiante@ucen.cl` (student) y `carga-profesor@ucen.cl` (teacher). Locust entra con `POST /api/auth/token/`, igual que el frontend. Para E4, subir el límite de intentos de contraseña (B-4) o se medirán respuestas 429. Las contraseñas van en variables de entorno (`LOCUST_PASSWORD`), nunca en el archivo.
+Cuentas de carga: crear en `/admin/` (local y producción) dos cuentas de Django con contraseña y después su correo en la whitelist (en ese orden: así no se envía una invitación a una dirección que no existe), `carga-estudiante@ucen.cl` (student) y `carga-profesor@ucen.cl` (teacher). Locust entra con `POST /api/auth/token/`, igual que el frontend. Para E4, subir el límite de intentos de contraseña (B-4) o se medirán respuestas 429. Las contraseñas van en variables de entorno (`LOCUST_PASSWORD`), nunca en el archivo.
 
 `carga/locustfile.py`, una clase por escenario:
 

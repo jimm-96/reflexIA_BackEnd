@@ -44,15 +44,40 @@ Todas las respuestas de error de `/api/` tienen la misma forma. El código de es
 |---|---|---|---|
 | 400 | `validacion` | Algún campo no es válido, o falla una regla entre campos. | "Revisa los datos enviados: hay campos con errores." |
 | 400 | `json_invalido` | El cuerpo no es un JSON válido. | "El cuerpo de la petición no es un JSON válido. Revisa las comillas, comas y llaves." |
+| 400 | `enlace_invalido` | El enlace del correo de contraseña no es válido, ya se usó o venció (`/api/auth/crear-contrasena/`). | "El enlace no es válido, ya se usó o venció. Pide uno nuevo con "¿Olvidaste tu contraseña?" en el inicio de sesión." |
 | 401 | `no_autenticado` | La petición no trae token ni sesión. | "Debes iniciar sesión para usar la API: envía el encabezado "Authorization: Token <token>"." |
 | 401 | `credenciales_invalidas` | El token no existe o la cuenta está desactivada. | "El token no es válido o la cuenta está desactivada. Vuelve a iniciar sesión." |
 | 401 | `sesion_vencida` | El token pasó su plazo (`TOKEN_HORAS`). El frontend debe mandar al login. | "Tu sesión venció. Vuelve a iniciar sesión." |
 | 403 | `sin_permiso` | Correo fuera de la whitelist, rol sin permiso o registro ajeno. | "Tu rol no tiene permiso para realizar esta acción." |
 | 404 | `no_encontrado` | El registro o la ruta no existen. | "No existe un registro con id 999 en talleres." |
 | 405 | `metodo_no_permitido` | El método no se acepta en esa ruta. | "El método DELETE no está permitido en esta ruta. Métodos permitidos: GET, POST, HEAD, OPTIONS." |
+| 409 | `cuenta_activada` | Reenviar la invitación a una cuenta que ya creó su contraseña (`/api/usuarios/<id>/invitar/`). | "Esta cuenta ya creó su contraseña: no necesita invitación. Si la olvidó, puede recuperarla desde el inicio de sesión." |
+| 409 | `acceso_revocado` | Reenviar la invitación a un correo revocado. | "El acceso de este correo está revocado. Restablécelo para enviarle la invitación." |
 | 429 | `cuenta_bloqueada` | Demasiadas contraseñas incorrectas para un correo. Trae el encabezado `Retry-After` (segundos). | "Demasiados intentos fallidos: tu cuenta está bloqueada. Vuelve a intentarlo en 6 minutos." |
+| 429 | `demasiadas_peticiones` | Demasiados pedidos de recuperación de contraseña (`/api/auth/recuperar/`): 10 por hora desde una IP o 3 por hora para un correo. Trae `Retry-After`. | "Pediste demasiados enlaces. Vuelve a intentarlo en 20 minutos." |
 | 415 | `tipo_no_soportado` | El cuerpo no viene como JSON ni como formulario. | "El formato "text/plain" no es compatible. Envía los datos como JSON (Content-Type: application/json)." |
 | 500 | `error_servidor` | Error no previsto (solo con `DEBUG=False`). | "Ocurrió un error inesperado en el servidor. Intenta de nuevo más tarde." |
+| 503 | `correo_no_enviado` | Brevo no envió la invitación al reenviarla (`/api/usuarios/<id>/invitar/`). | "No se pudo enviar la invitación. La cuenta quedó con la invitación pendiente: vuelve a intentarlo más tarde con "Reenviar invitación"." |
+
+### Invitación que no salió al autorizar un correo
+
+Autorizar un correo (`POST /api/usuarios/`) o restablecerlo (`PATCH`) **no falla** si la invitación no sale: el correo queda autorizado y la respuesta es `201` o `200`. El problema viene en el campo `invitacion` del registro, con la misma forma de un error más `"enviada": false`:
+
+```json
+{
+  "id": 7,
+  "correo": "ana@ucen.cl",
+  "cuenta_activada": false,
+  "invitacion": {
+    "enviada": false,
+    "error": "correo_no_enviado",
+    "mensaje": "No se pudo enviar la invitación. La cuenta quedó con la invitación pendiente: vuelve a intentarlo más tarde con \"Reenviar invitación\".",
+    "campos": {}
+  }
+}
+```
+
+Si salió, `invitacion` es `{"enviada": true}`; si esa petición no tenía que invitar a nadie, es `null`. Ver [correo-brevo.md](./correo-brevo.md).
 
 ## Mensajes de los campos
 

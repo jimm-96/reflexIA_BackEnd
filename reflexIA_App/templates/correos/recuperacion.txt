@@ -1,0 +1,12 @@
+{% autoescape off %}Hola:
+
+Pediste crear una nueva contraseña para ReflexIA. Hazlo en este enlace:
+
+{{ enlace }}
+
+El enlace vence en {{ horas }} horas y sirve una sola vez. Tu contraseña actual sigue funcionando hasta que crees la nueva.
+
+Si no lo pediste tú, puedes ignorar este correo: tu contraseña no cambia.
+
+ReflexIA
+{% endautoescape %}

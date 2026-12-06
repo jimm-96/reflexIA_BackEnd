@@ -20,6 +20,11 @@ urlpatterns = [
     path('auth/token/', views.IniciarSesionView.as_view(), name='auth-token'),
     path('auth/yo/', views.UsuarioActualView.as_view(), name='auth-yo'),
     path('auth/salir/', views.CerrarSesionView.as_view(), name='auth-salir'),
+    # Contraseñas por correo (docs/correo-brevo.md). Las dos primeras son
+    # públicas: quien las usa aún no puede iniciar sesión.
+    path('auth/crear-contrasena/', views.CrearContrasenaView.as_view(), name='auth-crear-contrasena'),
+    path('auth/recuperar/', views.RecuperarContrasenaView.as_view(), name='auth-recuperar'),
+    path('auth/cambiar-contrasena/', views.CambiarContrasenaView.as_view(), name='auth-cambiar-contrasena'),
     # Ruta pública para Render y Locust: responde 200 si la API está en línea.
     path('salud/', views.SaludView.as_view(), name='salud'),
     path('', include(router.urls)),

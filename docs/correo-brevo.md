@@ -4,8 +4,8 @@ ReflexIA envía correos para que cada persona cree su contraseña (invitación),
 la recupere si la olvida y la cambie con la sesión iniciada. Este documento
 explica por qué se usa Brevo, qué limitaciones tiene y cómo configurarlo.
 
-> **Estado al 06-12-2026:** decidido, **sin implementar**. Los nombres de las
-> variables de la sección 5 son la propuesta; se confirman al escribir el código.
+> **Estado al 06-12-2026:** backend implementado (sección 7), falta el
+> frontend. En Render faltan las variables de la sección 3.6.
 
 ## 1. Decisiones
 
@@ -32,7 +32,7 @@ Al principio se pensó enviarla con un botón. Se cambió por el envío inmediat
 1. **El correo se envía después de guardar** la autorización (`transaction.on_commit`): si el guardado falla, no sale nada.
 2. **Un envío fallido no deshace la autorización.** La cuenta queda creada y la whitelist la muestra como "invitación pendiente", con el botón para reenviar.
 3. **Solo se invita a quien no tiene contraseña.** Restablecer un correo revocado vuelve a invitar únicamente si esa cuenta nunca creó su contraseña.
-4. **Carga masiva:** se envía en lote para no alargar la respuesta en Render gratis; mientras tanto, la whitelist muestra un estado de carga.
+4. **Carga masiva: un correo por petición.** El backend no tiene una ruta para cargar varios correos: el frontend envía un `POST /usuarios/` por cada correo, de 5 en 5, y cada petición envía su propia invitación. Así, la carga uno por uno, la carga masiva y `/admin/` usan el mismo camino, y un envío fallido solo deja pendiente ese correo. Cada petición tarda un poco más, pero es espera de red y no de CPU; en un curso de unos 40 estudiantes son algunos segundos más, y mientras tanto la whitelist muestra un estado de carga. Si algún día se cargan cientos de correos a la vez, se puede agregar una ruta de carga masiva que envíe en lote, sin cambiar el correo.
 5. **Más de 300 en un día:** los que no alcanzan a salir quedan pendientes y se reenvían al día siguiente con el botón.
 
 ## 2. Limitaciones de Brevo
@@ -128,7 +128,7 @@ En el servicio del backend → **Environment**, agregar:
 | `FRONTEND_URL` | `https://reflex-ia-iota.vercel.app` (para armar el enlace del correo). |
 | `PASSWORD_RESET_TIMEOUT` | `259200` (72 horas, en segundos). |
 
-Se pueden cargar antes de que exista el código: hasta entonces no tienen efecto.
+`DEFAULT_FROM_EMAIL`, `FRONTEND_URL` y `PASSWORD_RESET_TIMEOUT` tienen valor por defecto, pero `FRONTEND_URL` apunta a `localhost`: en Render hay que ponerla, o los enlaces de los correos no abrirán la página.
 
 ### 3.7 En local
 
@@ -157,22 +157,65 @@ No se puede garantizar: depende de dos servicios gratuitos que pueden cambiar su
 
 **Para que una falla no pase inadvertida:**
 
-1. **El error se muestra.** Si Brevo rechaza un envío, el administrador ve "No se pudo enviar la invitación" en la whitelist, en vez de una falla silenciosa, y la cuenta queda como "invitación pendiente" para reenviarla (a implementar con el código).
+1. **El error se muestra.** Si Brevo rechaza un envío, el administrador ve "No se pudo enviar la invitación" en la whitelist, en vez de una falla silenciosa, y la cuenta queda como "invitación pendiente" para reenviarla.
 2. **Siempre hay respaldo.** Si Brevo falla, un superusuario puede seguir poniendo la contraseña en `/admin/` de Django, como hasta ahora.
 3. **Alguien revisa la bandeja** de `reflexia.devs@gmail.com`, donde Brevo manda sus avisos.
 
-## 5. Variables de entorno (propuesta)
+## 5. Variables de entorno
 
-| Variable | Obligatoria | Uso |
+| Variable | Por defecto | Uso |
 |---|---|---|
-| `BREVO_API_KEY` | En producción | Clave de la API de Brevo. Sin ella, el envío falla con un error claro. |
-| `DEFAULT_FROM_EMAIL` | Sí | Remitente y nombre que se muestra. |
-| `FRONTEND_URL` | Sí | Dirección del frontend para el enlace del correo. |
-| `PASSWORD_RESET_TIMEOUT` | No | Vigencia del enlace en segundos; por defecto, 72 horas. |
+| `BREVO_API_KEY` | (vacía) | Clave de la API de Brevo. Sin ella, en local los correos se muestran en la consola de `runserver`; en producción, el envío falla con un error en el log y la whitelist lo muestra. |
+| `DEFAULT_FROM_EMAIL` | `ReflexIA <reflexia.devs@gmail.com>` | Remitente y nombre que se muestra. También es el `Reply-To`. |
+| `FRONTEND_URL` | `http://localhost:5173` | Dirección del frontend para el enlace del correo. En Render, la de Vercel. |
+| `PASSWORD_RESET_TIMEOUT` | `259200` | Vigencia del enlace en segundos (72 horas). |
+
+Si `BREVO_API_KEY` está en el `.env` local, `runserver` envía correos reales y gasta el cupo diario.
 
 ## 6. Más adelante: dominio propio
 
 Para que el remitente no se reemplace (limitación 1) y los correos lleguen mejor, se necesita un dominio propio (por ejemplo, `reflexia.cl`) o un subdominio que entregue la universidad. Brevo lo autentica con registros DNS (código de Brevo, DKIM y DMARC) y desde ahí se envía como `no-responder@<dominio>`. Implica comprar el dominio o pedirlo a la UCEN.
+
+## 7. Cómo funciona en el backend
+
+**Archivos:** `correos.py` (enlace, textos y envío), `cuentas.py` (cuenta de cada correo y si está activada), `signals.py` (envío automático), `views.py` (endpoints) y los textos en `templates/correos/`. Pruebas en `tests_contrasenas.py` ([pruebas.md](./pruebas.md)).
+
+**El enlace.** Invitación y recuperación llevan el mismo: `<FRONTEND_URL>/crear-contrasena?uid=<uid>&token=<token>`. El token es el de Django (`default_token_generator`): no se guarda en la base, vence a las 72 horas y deja de servir apenas la cuenta cambia su contraseña, inicia sesión o cambia su correo. Un enlace nuevo no anula uno anterior que siga vigente.
+
+**Envío automático.** Al guardar un correo de la whitelist, después de confirmar el guardado (`transaction.on_commit`), se invita a la cuenta si no tiene contraseña usable, no es de un superusuario o del staff, está activa y el correo:
+
+- se acaba de autorizar (API, carga masiva o `/admin/`);
+- se restableció después de estar revocado;
+- se corrigió (cambió la dirección).
+
+Un fixture (`loaddata`) no envía invitaciones. Desde `/admin/` el resultado no se muestra; si falla, queda en el log.
+
+### Endpoints
+
+| Método | Ruta | Sesión | Qué hace |
+|---|---|---|---|
+| POST | `/api/auth/crear-contrasena/` | No | Recibe `uid`, `token` y `password`. Guarda la contraseña y cierra las sesiones abiertas de esa cuenta. |
+| POST | `/api/auth/recuperar/` | No | Recibe `correo`. Siempre responde `200` con el mismo mensaje. Solo envía si el correo está activo en la whitelist: a una cuenta con contraseña, el correo de recuperación; a una sin contraseña, la invitación. Límite: 10 por hora por IP y 3 por hora por correo. |
+| POST | `/api/auth/cambiar-contrasena/` | Sí | Recibe `password_actual` y `password_nueva`. Responde `token` y `vence` nuevos, como el login: el token anterior deja de servir. |
+| POST | `/api/usuarios/<id>/invitar/` | Administrador | Reenvía la invitación. `409` si la cuenta ya tiene contraseña (`cuenta_activada`) o el correo está revocado (`acceso_revocado`); `503` si Brevo falla (`correo_no_enviado`). |
+
+Las contraseñas pasan por los validadores de Django: al menos 8 caracteres, no muy común, no solo números y no parecida al correo. Si no cumple, `400` con los motivos en `campos.password` (o `campos.password_nueva`). Un enlace inválido, usado o vencido responde `400` con `enlace_invalido`.
+
+### Campos nuevos en `/api/usuarios/`
+
+| Campo | Qué dice |
+|---|---|
+| `cuenta_activada` | `true` si la cuenta ya creó su contraseña. `false` con estado `active` = **invitación pendiente**: la whitelist muestra el botón "Reenviar invitación". |
+| `invitacion` | Resultado de la invitación que envió **esa misma petición** (`POST` o `PATCH`): `{"enviada": true}`, o el error con el formato de [errores.md](./errores.md) más `"enviada": false`. `null` si la petición no invitaba a nadie, y siempre `null` al listar. |
+
+Un envío fallido no deshace la autorización: la respuesta sigue siendo `201` o `200`, y el error viene en `invitacion`.
+
+### Para el frontend
+
+- Página `/crear-contrasena`: lee `uid` y `token` de la URL y envía la contraseña. Con `enlace_invalido`, ofrecer "¿Olvidaste tu contraseña?".
+- Página `/recuperar-contrasena`, enlazada desde el login: envía el correo y muestra siempre el mismo mensaje.
+- Cambiar la contraseña con la sesión iniciada: guardar el `token` nuevo de la respuesta.
+- Whitelist: mostrar "Invitación pendiente" cuando `cuenta_activada` es `false`, el botón "Reenviar invitación" y el `mensaje` de `invitacion` cuando `enviada` es `false`.
 
 ## Fuentes
 

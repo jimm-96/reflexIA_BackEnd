@@ -296,19 +296,63 @@ REST_FRAMEWORK = {
     # {"error": "<código>", "mensaje": "<texto>", "campos": {...}}
     # (reflexIA_App/exceptions.py).
     'EXCEPTION_HANDLER': 'reflexIA_App.exceptions.manejar_errores',
+    # Límites de POST /api/auth/recuperar/ (views.py): cada pedido puede
+    # enviar un correo, y Brevo gratis permite 300 al día.
+    'DEFAULT_THROTTLE_RATES': {
+        'recuperar_ip': '10/hour',
+        'recuperar_correo': '3/hour',
+    },
 }
 
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 #
-# La API no envía correos. En local, si Django llegara a enviar uno, se
-# muestra en la consola. En producción no se configura (aviso mail.E001 de
-# check --deploy): habría que agregar un servidor SMTP si algún día se usa.
+# Correos de contraseña (invitación y recuperación, docs/correo-brevo.md).
+# Se envían con la API HTTPS de Brevo, mediante django-anymail: Render
+# gratis bloquea los puertos SMTP.
+#
+# - Con BREVO_API_KEY: se envían de verdad, también en local.
+# - Sin clave y con DEBUG: se muestran en la consola de runserver, con el
+#   enlace incluido.
+# - Sin clave en producción: Brevo sin clave. El envío falla con un error
+#   claro en el log y la whitelist lo muestra; la autorización se guarda igual.
+#
+# Al correr las pruebas, Django los guarda en memoria (mail.outbox) y nunca
+# los envía, aunque el .env tenga la clave.
 
-if DEBUG:
+# Clave de la API de Brevo. El repositorio es público: va solo en Render y
+# en el .env local, nunca en el código ni en .env.example.
+BREVO_API_KEY = config('BREVO_API_KEY', default='')
+
+if BREVO_API_KEY or not DEBUG:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'anymail.backends.brevo.EmailBackend',
+            # Segundos que se espera a Brevo antes de dar el envío por fallido.
+            'OPTIONS': {'timeout': 10},
+        },
+    }
+    if BREVO_API_KEY:
+        MAILERS['default']['OPTIONS']['api_key'] = BREVO_API_KEY
+else:
     MAILERS = {
         'default': {
             'BACKEND': 'django.core.mail.backends.console.EmailBackend',
         },
     }
+
+# Remitente. Mientras no haya dominio propio, Brevo lo reemplaza por una
+# dirección suya (limitación 1): las respuestas llegan igual a esta cuenta
+# porque el correo la usa como Reply-To.
+DEFAULT_FROM_EMAIL = config(
+    'DEFAULT_FROM_EMAIL', default='ReflexIA <reflexia.devs@gmail.com>'
+)
+
+# Dirección del frontend, para armar el enlace del correo
+# (<FRONTEND_URL>/crear-contrasena?uid=...&token=...).
+FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:5173').rstrip('/')
+
+# Segundos que vale el enlace del correo: 72 horas. Sirve una sola vez,
+# porque deja de valer apenas cambia la contraseña.
+PASSWORD_RESET_TIMEOUT = config('PASSWORD_RESET_TIMEOUT', default=259200, cast=int)

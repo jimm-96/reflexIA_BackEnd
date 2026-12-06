@@ -42,7 +42,10 @@ reflexIA_BackEnd/
 │   ├── permissions.py    # Permisos: whitelist activa y rol
 │   ├── authentication.py # Token con vencimiento (TOKEN_HORAS)
 │   ├── bloqueo_login.py  # Bloqueo del login tras contraseñas incorrectas
-│   ├── signals.py        # Crea y borra la cuenta de Django junto con la whitelist
+│   ├── signals.py        # Crea y borra la cuenta de Django junto con la whitelist, y envía la invitación
+│   ├── correos.py        # Correos de contraseña (invitación y recuperación) por Brevo
+│   ├── cuentas.py        # Cuenta de Django de cada correo y si ya creó su contraseña
+│   ├── templates/correos/ # Textos de los correos (texto plano y HTML)
 │   ├── exceptions.py     # Formato uniforme de las respuestas de error
 │   ├── urls.py           # Router de DRF con los recursos y rutas de autenticación
 │   ├── admin.py          # Registro de modelos en el panel de administración
@@ -51,6 +54,7 @@ reflexIA_BackEnd/
 │   ├── tests_errores.py  # Pruebas automáticas del formato de errores
 │   ├── tests_configuracion.py # Pruebas de la raíz, la salud, CORS, HTTPS y el backend de TiDB
 │   ├── tests_cuentas.py  # Pruebas de cuentas, cierre, vencimiento y bloqueo del login
+│   ├── tests_contrasenas.py # Pruebas de las contraseñas por correo
 │   ├── tests_datos_iniciales.py # Pruebas de los fixtures
 │   ├── tests_impulsos.py # Pruebas de El Impulso y la protección de intentos (B-I2)
 │   ├── tests_respuestas.py # Pruebas de las respuestas de los formularios (B-10)
@@ -109,6 +113,8 @@ python -c "from django.core.management.utils import get_random_secret_key as k; 
 `CORS_ALLOWED_ORIGINS` indica qué frontends pueden llamar a la API desde el navegador, separados por coma y sin `/` al final. La plantilla trae el de Vite en local (`http://localhost:5173`); en producción se agrega la URL de Vercel. Si el frontend corre en otro puerto, hay que cambiarlo aquí o el navegador bloqueará las llamadas.
 
 `TOKEN_HORAS` (2) es cuánto dura una sesión. `LOGIN_INTENTOS_MAXIMOS` (5) y `LOGIN_BLOQUEO_MINUTOS` (6) controlan el bloqueo del login tras contraseñas incorrectas. Los tres tienen valor por defecto, así que pueden faltar en el `.env`.
+
+`BREVO_API_KEY` es la clave para enviar los correos de contraseña. En local puede quedar vacía: los correos se muestran en la consola de `runserver`, con el enlace. Si se pone, se envían de verdad. Ver [docs/correo-brevo.md](./docs/correo-brevo.md).
 
 ### 5. Crear la base de datos MySQL
 La base del proyecto es **MySQL 8.4**. Se prepara una sola vez por computador:
@@ -173,14 +179,16 @@ Las **preguntas reales** de la profesora tampoco van en el repositorio, que es p
 python manage.py test
 ```
 
-Catálogo de las 178 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+Catálogo de las 265 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
 
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
 
-1. En `/admin/` → **Usuarios autorizados**: autorizar el correo con su rol (por ejemplo, `profesor@ucen.cl` como Profesor guía). Su cuenta de Django **se crea sola**, sin contraseña.
-2. En `/admin/` → **Usuarios** (de Django): abrir la cuenta con ese correo y ponerle una contraseña (enlace "este formulario", bajo el campo Contraseña).
+1. En `/admin/` → **Usuarios autorizados**: autorizar el correo con su rol (por ejemplo, `profesor@ucen.cl` como Profesor guía). Su cuenta de Django **se crea sola**, sin contraseña, y recibe la invitación por correo. Sin `BREVO_API_KEY`, el correo con el enlace aparece en la consola de `runserver`.
+2. Crear la contraseña con ese enlace, o en `/admin/` → **Usuarios** (de Django): abrir la cuenta con ese correo y ponerle una contraseña (enlace "este formulario", bajo el campo Contraseña).
 3. En la API navegable, usar **Log in** (arriba a la derecha) con esa cuenta.
+
+**Cuentas de prueba con correos que no existen:** autorizar un correo envía una invitación real si hay `BREVO_API_KEY`. Para no enviar a una dirección inexistente (rebota y gasta el cupo diario), crear primero en `/admin/` → **Usuarios** la cuenta de Django con ese correo como nombre de usuario y su contraseña, y después autorizar el correo: una cuenta que ya tiene contraseña no recibe invitación.
 
 El superusuario del paso 7 puede hacer todo, sin rol de ReflexIA. Detalle en [docs/autenticacion-y-permisos.md](./docs/autenticacion-y-permisos.md).
 
@@ -224,6 +232,10 @@ Se cargan en **Environment** del servicio; los valores secretos no están en el 
 | `DB_USER`, `DB_PASSWORD`, `DB_HOST` | Los del botón **Connect** del cluster de TiDB |
 | `DB_PORT` | `4000` |
 | `DB_SSL` | `True` |
+| `BREVO_API_KEY` | La clave de la API de Brevo ([docs/correo-brevo.md](./docs/correo-brevo.md), paso 3.4) |
+| `DEFAULT_FROM_EMAIL` | `ReflexIA <reflexia.devs@gmail.com>` |
+| `FRONTEND_URL` | `https://reflex-ia-iota.vercel.app` (para el enlace de los correos) |
+| `PASSWORD_RESET_TIMEOUT` | `259200` (72 horas) |
 
 `TOKEN_HORAS`, `LOGIN_INTENTOS_MAXIMOS` y `LOGIN_BLOQUEO_MINUTOS` usan su valor por defecto. Si se regenera la contraseña de TiDB, hay que actualizar `DB_PASSWORD` en Render.
 
@@ -260,6 +272,10 @@ Un estudiante solo ve y modifica sus propios registros, y no ve qué alternativa
 | POST | `/api/auth/token/` | Recibe `username` y `password` y devuelve `{"token": "...", "vence": "..."}`. No requiere sesión. Tras 5 contraseñas incorrectas, el correo queda bloqueado 6 minutos (`429`). |
 | GET | `/api/auth/yo/` | Devuelve `id`, `correo`, `nombre`, `rol` y `es_superusuario` de quien hace la petición. `id` es el de la whitelist. |
 | POST | `/api/auth/salir/` | Cierra la sesión: borra el token. |
+| POST | `/api/auth/crear-contrasena/` | Recibe `uid`, `token` (del enlace del correo) y `password`, y guarda la contraseña. **Pública**. |
+| POST | `/api/auth/recuperar/` | Recibe `correo` y envía un enlace para crear una nueva contraseña. Siempre responde lo mismo. **Pública**, con límite de pedidos. |
+| POST | `/api/auth/cambiar-contrasena/` | Recibe `password_actual` y `password_nueva`, y devuelve un token nuevo. |
+| POST | `/api/usuarios/<id>/invitar/` | Reenvía la invitación por correo. Solo administrador. |
 | — | `/api-auth/login/` | Login de sesión para la API navegable. |
 | GET | `/api/salud/` | Devuelve `{"estado": "ok"}` si la API está en línea. **Pública**: no requiere sesión. La usan Render y las pruebas de carga. |
 | GET | `/` | Devuelve el nombre del servicio, `"estado": "ok"` y dónde están la API, la salud y el admin. **Pública**. |
