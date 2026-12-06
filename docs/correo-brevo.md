@@ -194,7 +194,7 @@ Un fixture (`loaddata`) no envía invitaciones. Desde `/admin/` el resultado no 
 
 | Método | Ruta | Sesión | Qué hace |
 |---|---|---|---|
-| POST | `/api/auth/crear-contrasena/` | No | Recibe `uid`, `token` y `password`. Guarda la contraseña y cierra las sesiones abiertas de esa cuenta. |
+| POST | `/api/auth/crear-contrasena/` | No | Recibe `uid`, `token` y `password`. Guarda la contraseña, cierra las sesiones abiertas de esa cuenta y quita el bloqueo del login por contraseñas incorrectas. |
 | POST | `/api/auth/recuperar/` | No | Recibe `correo`. Siempre responde `200` con el mismo mensaje. Solo envía si el correo está activo en la whitelist: a una cuenta con contraseña, el correo de recuperación; a una sin contraseña, la invitación. Límite: 10 por hora por IP y 3 por hora por correo. |
 | POST | `/api/auth/cambiar-contrasena/` | Sí | Recibe `password_actual` y `password_nueva`. Responde `token` y `vence` nuevos, como el login: el token anterior deja de servir. |
 | POST | `/api/usuarios/<id>/invitar/` | Administrador | Reenvía la invitación. `409` si la cuenta ya tiene contraseña (`cuenta_activada`) o el correo está revocado (`acceso_revocado`); `503` si Brevo falla (`correo_no_enviado`). |

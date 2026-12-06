@@ -157,6 +157,7 @@ Sin límite, un programa podía probar miles de contraseñas (`bloqueo_login.py`
 - Se cuenta **por correo**, no por IP: en el laboratorio varios computadores comparten IP. Contra: quien conozca un correo puede bloquearlo 6 minutos.
 - Se cuentan también los correos que no existen, para no revelar cuáles sí.
 - Un login correcto reinicia el contador. Un formulario incompleto (sin contraseña) no cuenta.
+- Crear una contraseña nueva con el enlace del correo ([correo-brevo.md](./correo-brevo.md)) quita el bloqueo: quien la recuperó entra de inmediato.
 - Los contadores viven en la caché en memoria: se pierden al reiniciar el servidor, y con varios procesos de gunicorn cada uno lleva su cuenta. Basta para Render gratuito, que usa uno; con más tráfico, usar una caché compartida (Redis).
 
 ### Archivos y commits de B-4
