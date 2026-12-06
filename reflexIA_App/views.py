@@ -24,6 +24,7 @@ from rest_framework.views import APIView
 from .authentication import esta_vencido, vencimiento
 from .bloqueo_login import (
     CuentaBloqueada,
+    desbloquear,
     limpiar_fallos,
     mensaje_de_fallo,
     registrar_fallo,
@@ -325,6 +326,8 @@ class CrearContrasenaView(GenericAPIView):
 
     Al guardarla, el enlace deja de servir y se cierran las sesiones abiertas
     de esa cuenta: si alguien conocía la contraseña anterior, queda fuera.
+    También se borra el bloqueo del login por contraseñas incorrectas: quien
+    lo recuperó puede entrar de inmediato con la nueva.
     """
 
     authentication_classes = []
@@ -342,6 +345,7 @@ class CrearContrasenaView(GenericAPIView):
         cuenta.set_password(datos['password'])
         cuenta.save(update_fields=['password'])
         Token.objects.filter(user=cuenta).delete()
+        desbloquear(cuenta.username)
         return Response({'mensaje': 'Tu contraseña quedó guardada. Ya puedes iniciar sesión con tu correo.'})
 
 
