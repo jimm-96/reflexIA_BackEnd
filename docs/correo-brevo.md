@@ -15,21 +15,38 @@ explica por qué se usa Brevo, qué limitaciones tiene y cómo configurarlo.
 | Por qué no SMTP (Gmail u otro) | El plan gratuito de Render bloquea la salida a los puertos SMTP 25, 465 y 587 desde septiembre de 2025. Las API HTTPS usan el puerto 443, que no está bloqueado. |
 | Remitente | `reflexia.devs@gmail.com`, una cuenta del proyecto. |
 | Vigencia del enlace | **72 horas**, y sirve una sola vez. |
-| Cuándo se envía la invitación | Cuando el administrador presiona el botón en la whitelist; **no** al autorizar el correo. |
+| Cuándo se envía la invitación | **Apenas se autoriza el correo** en la whitelist, uno por uno o en carga masiva. El administrador no confirma nada. |
+| Reenviar invitación | Botón de respaldo en la whitelist, para cuentas que aún no crean su contraseña: enlace vencido, envío fallido o cupo diario agotado. |
 | Cambiar contraseña | Incluido, con la sesión iniciada. |
+
+### Por qué la invitación sale sola
+
+Al principio se pensó enviarla con un botón. Se cambió por el envío inmediato porque, con las limitaciones de la sección 2, el botón no aporta:
+
+- **Mantiene viva la clave** (limitación 8): cada correo autorizado es un envío real, sin que nadie tenga que acordarse.
+- **El cupo diario alcanza** (limitación 2): un curso de práctica son decenas de estudiantes, no cientos. El botón no ahorraba envíos, solo agregaba un paso.
+- **Evita olvidos:** con el botón, un correo autorizado y no invitado deja a la persona sin poder entrar.
+
+### Reglas del envío inmediato
+
+1. **El correo se envía después de guardar** la autorización (`transaction.on_commit`): si el guardado falla, no sale nada.
+2. **Un envío fallido no deshace la autorización.** La cuenta queda creada y la whitelist la muestra como "invitación pendiente", con el botón para reenviar.
+3. **Solo se invita a quien no tiene contraseña.** Restablecer un correo revocado vuelve a invitar únicamente si esa cuenta nunca creó su contraseña.
+4. **Carga masiva:** se envía en lote para no alargar la respuesta en Render gratis; mientras tanto, la whitelist muestra un estado de carga.
+5. **Más de 300 en un día:** los que no alcanzan a salir quedan pendientes y se reenvían al día siguiente con el botón.
 
 ## 2. Limitaciones de Brevo
 
 | # | Limitación | Qué significa para ReflexIA | Cómo manejarla |
 |---|---|---|---|
 | 1 | **Reemplaza los remitentes `@gmail.com`.** Brevo no puede autenticar dominios gratuitos (Gmail, Yahoo), así que cambia el remitente por una dirección suya, del tipo `reflexia.devs@<número>.t-sender-sib.com`. | Quien reciba el correo no verá `reflexia.devs@gmail.com` como remitente, sino una dirección rara. Puede desconfiar o el filtro puede mandarlo a spam. | Configurar `reflexia.devs@gmail.com` como dirección de respuesta (`Reply-To`). La solución completa es un dominio propio (sección 6). |
-| 2 | **Máximo 300 correos al día** en el plan gratuito. El cupo se reinicia cada día y no se acumula. | Alcanza para invitaciones con botón y recuperaciones. Invitar a más de 300 personas el mismo día no funciona. | Repartir las invitaciones de inicio de semestre en varios días, o pagar un plan si hiciera falta. |
+| 2 | **Máximo 300 correos al día** en el plan gratuito. El cupo se reinicia cada día y no se acumula. | Alcanza para las invitaciones de un curso y las recuperaciones. Si en un día se autorizan más de 300 correos, los que pasan el cupo no se envían. | Quedan como "invitación pendiente" y se reenvían al día siguiente con el botón; o repartir la carga en varios días. |
 | 3 | **Sello "Sent with Brevo"** en todos los correos del plan gratuito. | Los correos muestran la marca de Brevo. | Se quita solo con un plan pagado. |
 | 4 | **Bloqueo de IP de la API.** Brevo acepta solo las IP que reconoce: cuando pasan 30 días sin IP nuevas, rechaza las llamadas desde cualquier otra. | Render gratis no tiene IP fija: usa rangos compartidos por región que pueden cambiar (los cambió en octubre de 2025). Un día los correos pueden dejar de salir sin que cambie el código. | **Desactivar el bloqueo de IP** (paso 3.5) y proteger la clave (limitación 7). |
 | 5 | **Los correos pueden llegar a spam**, sobre todo en `@ucen.cl`, cuyo filtro no controlamos. | Una invitación en spam parece que nunca llegó. | Probar con una cuenta `@ucen.cl` real antes de invitar al curso, y avisar a los estudiantes que revisen spam. |
 | 6 | **Es un servicio externo** (Brevo, empresa francesa, bajo el RGPD europeo). | Recibe el correo institucional de cada persona y el enlace para crear su contraseña. Es tratamiento de datos personales por un tercero (Ley 21.719). | Enviar solo lo mínimo (correo y enlace, sin nombres ni notas). Activar la verificación en dos pasos en Gmail y en Brevo. Mencionarlo a la cliente. |
 | 7 | **La clave de la API da acceso a enviar correos a nombre del proyecto.** | Este repositorio es **público**: si la clave se sube, cualquiera puede usarla. | La clave va solo en las variables de Render y en el `.env` local, que no se sube. Si se filtra, se revoca en Brevo y se crea otra. |
-| 8 | **La clave puede desactivarse si pasa 90 días sin uso**, aunque se haya creado "sin vencimiento". Brevo lo describe para las claves SMTP; para las de API no se pudo confirmar (ver abajo). | Lo que cuenta es que **salga algún correo**: una invitación, un "olvidé mi contraseña" o una prueba. Agregar correos a la whitelist sin presionar el botón de invitación no envía nada y no cuenta. En vacaciones de verano pueden pasar más de 90 días sin envíos. | Enviar un correo de prueba cada 2 meses y revisar la clave antes de cada semestre (ver abajo). |
+| 8 | **La clave puede desactivarse si pasa 90 días sin uso**, aunque se haya creado "sin vencimiento". Brevo lo describe para las claves SMTP; para las de API no se pudo confirmar (ver abajo). | Lo que cuenta es que **salga algún correo**: una invitación, un "olvidé mi contraseña" o una prueba. Como autorizar un correo envía la invitación, cada carga a la whitelist reinicia el contador. En vacaciones de verano pueden pasar más de 90 días sin envíos. | Enviar un correo de prueba cada 2 meses y revisar la clave antes de cada semestre (ver abajo). |
 
 ### Limitación 8: la clave inactiva
 
@@ -56,7 +73,7 @@ De las ocho, la limitación 1 es la más grave:
 - **Pega en lo más importante.** Sin la invitación, la persona no crea su contraseña y no puede entrar. Un remitente que no reconoce tiene más probabilidad de terminar en spam o de no abrirse, y se suma a la limitación 5.
 - **No se arregla configurando.** Se necesita un dominio propio o un subdominio de la UCEN (sección 6), es decir, plata o un trámite.
 
-Las demás se resuelven sin costo: la 4 desactivando el bloqueo, la 8 con un envío de prueba cada 2 meses, la 2 no afecta con invitaciones por botón y la 3 es solo estética.
+Las demás se resuelven sin costo: la 4 desactivando el bloqueo, la 8 con un envío de prueba cada 2 meses, la 2 no afecta con el tamaño de un curso y la 3 es solo estética.
 
 **Qué hacer:** probar apenas esté el código con una cuenta `@ucen.cl` real (paso 3.8). Si la invitación llega a la bandeja principal, basta con Gmail. Si cae en spam, conseguir un dominio; el código no cambia, solo `DEFAULT_FROM_EMAIL` y los registros DNS. Mientras tanto, avisar a los estudiantes que revisen spam.
 
@@ -121,7 +138,7 @@ No hace falta la clave: en desarrollo (`DEBUG=True`) los correos se muestran en 
 
 Cuando el código esté desplegado:
 
-1. Autorizar en la whitelist un correo personal del equipo y uno `@ucen.cl`, y enviar la invitación con el botón.
+1. Autorizar en la whitelist un correo personal del equipo y uno `@ucen.cl`: la invitación sale sola. Probar también el botón "Reenviar invitación".
 2. Revisar en cada bandeja: si llegó, si cayó en spam, qué remitente se ve y si el enlace abre la página para crear la contraseña.
 3. Crear la contraseña, iniciar sesión, y probar "olvidé mi contraseña" y "cambiar contraseña".
 4. En Brevo, revisar **Transactional** → **Logs** para ver que los envíos figuren como entregados.
@@ -140,7 +157,7 @@ No se puede garantizar: depende de dos servicios gratuitos que pueden cambiar su
 
 **Para que una falla no pase inadvertida:**
 
-1. **El error se muestra.** Si Brevo rechaza un envío, el administrador ve "No se pudo enviar la invitación" en la whitelist, en vez de una falla silenciosa (a implementar con el código).
+1. **El error se muestra.** Si Brevo rechaza un envío, el administrador ve "No se pudo enviar la invitación" en la whitelist, en vez de una falla silenciosa, y la cuenta queda como "invitación pendiente" para reenviarla (a implementar con el código).
 2. **Siempre hay respaldo.** Si Brevo falla, un superusuario puede seguir poniendo la contraseña en `/admin/` de Django, como hasta ahora.
 3. **Alguien revisa la bandeja** de `reflexia.devs@gmail.com`, donde Brevo manda sus avisos.
 

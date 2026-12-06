@@ -25,3 +25,6 @@ datos_privados/
 .vscode/
 .idea/
 *.swp
+
+# Sistema operativo (macOS)
+.DS_Store
