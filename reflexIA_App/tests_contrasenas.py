@@ -411,6 +411,31 @@ class CrearContrasenaTests(ContrasenasTestCase):
         datos = self.assertError(response, 400, 'validacion')
         self.assertEqual(set(datos['campos']), {'uid', 'token', 'password'})
 
+    def bloquear_login(self):
+        """Cinco contraseñas incorrectas: el correo queda bloqueado."""
+        for _ in range(5):
+            self.iniciar_sesion('no-es-la-clave')
+        self.assertEqual(self.iniciar_sesion(CLAVE).status_code, 429)
+
+    def iniciar_sesion(self, password):
+        return APIClient().post(
+            '/api/auth/token/', {'username': 'nueva@ucen.cl', 'password': password}, format='json',
+        )
+
+    def test_desbloquea_el_login_al_crear_la_contrasena(self):
+        self.bloquear_login()
+
+        self.assertEqual(self.crear().status_code, 200)
+
+        self.assertEqual(self.iniciar_sesion(CLAVE).status_code, 200)
+
+    def test_un_enlace_invalido_no_desbloquea_el_login(self):
+        self.bloquear_login()
+
+        self.assertError(self.crear(token='token-inventado'), 400, 'enlace_invalido')
+
+        self.assertEqual(self.iniciar_sesion(CLAVE).status_code, 429)
+
     def test_cierra_las_sesiones_abiertas(self):
         Token.objects.create(user=self.cuenta)
 
