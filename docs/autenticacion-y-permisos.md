@@ -77,6 +77,7 @@ Un estudiante que lista `/api/preguntas/` recibe las alternativas **sin** el cam
 | :--- | :--- | :--- | :--- |
 | POST | `/api/auth/token/` | Recibe `username` y `password` y devuelve el token y cuándo vence. | No |
 | GET | `/api/auth/yo/` | Devuelve `id` (de la whitelist), correo, nombre y rol de quien hace la petición. Equivale a `restoreSession` del frontend (`authService.ts`). | Sí |
+| PATCH | `/api/auth/yo/` | Recibe `nombre` (obligatorio, hasta 150 caracteres, sin espacios al inicio ni al final) y cambia el nombre propio. Responde lo mismo que el `GET`. Si vienen `correo`, `rol` o `estado`, se ignoran. Un superusuario sin correo en la whitelist recibe `403`. | Sí |
 | POST | `/api/auth/salir/` | Cierra la sesión: borra el token. | Sí (basta la sesión; no exige whitelist) |
 | POST | `/api/auth/crear-contrasena/` | Recibe `uid`, `token` (del enlace del correo) y `password`, y guarda la contraseña. | No |
 | POST | `/api/auth/recuperar/` | Recibe `correo` y envía un enlace para crear una nueva contraseña. Siempre responde lo mismo, exista o no el correo. | No (10 por hora por IP, 3 por hora por correo) |

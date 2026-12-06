@@ -179,7 +179,7 @@ Las **preguntas reales** de la profesora tampoco van en el repositorio, que es p
 python manage.py test
 ```
 
-Catálogo de las 265 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+Catálogo de las 276 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
 
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
@@ -271,6 +271,7 @@ Un estudiante solo ve y modifica sus propios registros, y no ve qué alternativa
 | :--- | :--- | :--- |
 | POST | `/api/auth/token/` | Recibe `username` y `password` y devuelve `{"token": "...", "vence": "..."}`. No requiere sesión. Tras 5 contraseñas incorrectas, el correo queda bloqueado 6 minutos (`429`). |
 | GET | `/api/auth/yo/` | Devuelve `id`, `correo`, `nombre`, `rol` y `es_superusuario` de quien hace la petición. `id` es el de la whitelist. |
+| PATCH | `/api/auth/yo/` | Recibe `nombre` y cambia el nombre propio ("Mi cuenta"). Responde lo mismo que el `GET`. Otros campos se ignoran. |
 | POST | `/api/auth/salir/` | Cierra la sesión: borra el token. |
 | POST | `/api/auth/crear-contrasena/` | Recibe `uid`, `token` (del enlace del correo) y `password`, y guarda la contraseña. **Pública**. |
 | POST | `/api/auth/recuperar/` | Recibe `correo` y envía un enlace para crear una nueva contraseña. Siempre responde lo mismo. **Pública**, con límite de pedidos. |
