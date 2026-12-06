@@ -1,0 +1,145 @@
+# Correo con Brevo: limitaciones y configuración
+
+ReflexIA envía correos para que cada persona cree su contraseña (invitación),
+la recupere si la olvida y la cambie con la sesión iniciada. Este documento
+explica por qué se usa Brevo, qué limitaciones tiene y cómo configurarlo.
+
+> **Estado al 06-12-2026:** decidido, **sin implementar**. Los nombres de las
+> variables de la sección 5 son la propuesta; se confirman al escribir el código.
+
+## 1. Decisiones
+
+| Tema | Decisión |
+|---|---|
+| Proveedor | **Brevo**, por su API HTTPS, conectado a Django con `django-anymail`. |
+| Por qué no SMTP (Gmail u otro) | El plan gratuito de Render bloquea la salida a los puertos SMTP 25, 465 y 587 desde septiembre de 2025. Las API HTTPS usan el puerto 443, que no está bloqueado. |
+| Remitente | `reflexia.devs@gmail.com`, una cuenta del proyecto. |
+| Vigencia del enlace | **72 horas**, y sirve una sola vez. |
+| Cuándo se envía la invitación | Cuando el administrador presiona el botón en la whitelist; **no** al autorizar el correo. |
+| Cambiar contraseña | Incluido, con la sesión iniciada. |
+
+## 2. Limitaciones de Brevo
+
+| # | Limitación | Qué significa para ReflexIA | Cómo manejarla |
+|---|---|---|---|
+| 1 | **Reemplaza los remitentes `@gmail.com`.** Brevo no puede autenticar dominios gratuitos (Gmail, Yahoo), así que cambia el remitente por una dirección suya, del tipo `reflexia.devs@<número>.t-sender-sib.com`. | Quien reciba el correo no verá `reflexia.devs@gmail.com` como remitente, sino una dirección rara. Puede desconfiar o el filtro puede mandarlo a spam. | Configurar `reflexia.devs@gmail.com` como dirección de respuesta (`Reply-To`). La solución completa es un dominio propio (sección 6). |
+| 2 | **Máximo 300 correos al día** en el plan gratuito. El cupo se reinicia cada día y no se acumula. | Alcanza para invitaciones con botón y recuperaciones. Invitar a más de 300 personas el mismo día no funciona. | Repartir las invitaciones de inicio de semestre en varios días, o pagar un plan si hiciera falta. |
+| 3 | **Sello "Sent with Brevo"** en todos los correos del plan gratuito. | Los correos muestran la marca de Brevo. | Se quita solo con un plan pagado. |
+| 4 | **Bloqueo de IP de la API.** Brevo acepta solo las IP que reconoce: cuando pasan 30 días sin IP nuevas, rechaza las llamadas desde cualquier otra. | Render gratis no tiene IP fija: usa rangos compartidos por región que pueden cambiar (los cambió en octubre de 2025). Un día los correos pueden dejar de salir sin que cambie el código. | **Desactivar el bloqueo de IP** (paso 3.5) y proteger la clave (limitación 7). |
+| 5 | **Los correos pueden llegar a spam**, sobre todo en `@ucen.cl`, cuyo filtro no controlamos. | Una invitación en spam parece que nunca llegó. | Probar con una cuenta `@ucen.cl` real antes de invitar al curso, y avisar a los estudiantes que revisen spam. |
+| 6 | **Es un servicio externo** (Brevo, empresa francesa, bajo el RGPD europeo). | Recibe el correo institucional de cada persona y el enlace para crear su contraseña. Es tratamiento de datos personales por un tercero (Ley 21.719). | Enviar solo lo mínimo (correo y enlace, sin nombres ni notas). Activar la verificación en dos pasos en Gmail y en Brevo. Mencionarlo a la cliente. |
+| 7 | **La clave de la API da acceso a enviar correos a nombre del proyecto.** | Este repositorio es **público**: si la clave se sube, cualquiera puede usarla. | La clave va solo en las variables de Render y en el `.env` local, que no se sube. Si se filtra, se revoca en Brevo y se crea otra. |
+
+### La peor: el reemplazo del remitente Gmail
+
+De las siete, la limitación 1 es la más grave:
+
+- **Afecta a todos los correos**, no a algunos.
+- **Pega en lo más importante.** Sin la invitación, la persona no crea su contraseña y no puede entrar. Un remitente que no reconoce tiene más probabilidad de terminar en spam o de no abrirse, y se suma a la limitación 5.
+- **No se arregla configurando.** Se necesita un dominio propio o un subdominio de la UCEN (sección 6), es decir, plata o un trámite.
+
+Las demás se resuelven sin costo: la 4 desactivando el bloqueo, la 2 no afecta con invitaciones por botón y la 3 es solo estética.
+
+**Qué hacer:** probar apenas esté el código con una cuenta `@ucen.cl` real (paso 3.8). Si la invitación llega a la bandeja principal, basta con Gmail. Si cae en spam, conseguir un dominio; el código no cambia, solo `DEFAULT_FROM_EMAIL` y los registros DNS. Mientras tanto, avisar a los estudiantes que revisen spam.
+
+## 3. Configuración paso a paso
+
+### 3.1 Cuenta de Gmail
+
+1. Crear `reflexia.devs@gmail.com`.
+2. Activar la verificación en dos pasos.
+3. Guardar el acceso donde el equipo lo pueda recuperar, sin escribirlo en el repositorio.
+
+### 3.2 Cuenta de Brevo
+
+1. Registrarse en [brevo.com](https://www.brevo.com) con `reflexia.devs@gmail.com` y elegir el plan gratuito.
+2. Confirmar el correo y completar el perfil que pide Brevo.
+3. Activar la verificación en dos pasos en la configuración de seguridad de la cuenta.
+
+### 3.3 Remitente
+
+1. En Brevo, ir a **Senders, Domains & Dedicated IPs** → **Senders** → **Add a sender**.
+2. Nombre: `ReflexIA`. Correo: `reflexia.devs@gmail.com`.
+3. Confirmar con el código o enlace que llega a Gmail.
+
+Brevo avisará que el remitente es gratuito y se reemplazará (limitación 1). Es esperado.
+
+### 3.4 Clave de la API
+
+1. Ir a **SMTP & API** → **API Keys** → **Generate a new API key**.
+2. Nombre: `reflexia-render`.
+3. Copiar la clave apenas aparece: Brevo no la vuelve a mostrar. Pegarla directo en Render (paso 3.6), sin guardarla en archivos del proyecto ni en chats.
+
+### 3.5 Desactivar el bloqueo de IP
+
+Render gratis no tiene IP fija, así que se desactiva el bloqueo para que los envíos no dependan de que Render mantenga sus rangos:
+
+1. En Brevo, ir a **Settings** → **Security** → **Authorized IPs**.
+2. Desactivar el bloqueo de IP desconocidas. Brevo advierte que baja la seguridad: lo compensa que la clave esté solo en Render y que ambas cuentas tengan verificación en dos pasos.
+
+**Alternativa más segura, pero frágil:** dejar el bloqueo y autorizar los rangos de salida de Render. Están en el servicio del backend → menú **Connect** (arriba a la derecha) → pestaña **Outbound**, y se pegan en Brevo uno por línea. Si Render cambia sus rangos, Brevo rechaza los envíos ("IP not authorized") hasta que alguien actualice la lista.
+
+### 3.6 Variables en Render
+
+En el servicio del backend → **Environment**, agregar:
+
+| Variable | Valor |
+|---|---|
+| `BREVO_API_KEY` | La clave del paso 3.4. |
+| `DEFAULT_FROM_EMAIL` | `ReflexIA <reflexia.devs@gmail.com>` |
+| `FRONTEND_URL` | `https://reflex-ia-iota.vercel.app` (para armar el enlace del correo). |
+| `PASSWORD_RESET_TIMEOUT` | `259200` (72 horas, en segundos). |
+
+Se pueden cargar antes de que exista el código: hasta entonces no tienen efecto.
+
+### 3.7 En local
+
+No hace falta la clave: en desarrollo (`DEBUG=True`) los correos se muestran en la consola de `runserver`, con el enlace incluido. Para probar un envío real desde local, poner `BREVO_API_KEY` en el `.env` (nunca en `.env.example`).
+
+### 3.8 Prueba antes de invitar al curso
+
+Cuando el código esté desplegado:
+
+1. Autorizar en la whitelist un correo personal del equipo y uno `@ucen.cl`, y enviar la invitación con el botón.
+2. Revisar en cada bandeja: si llegó, si cayó en spam, qué remitente se ve y si el enlace abre la página para crear la contraseña.
+3. Crear la contraseña, iniciar sesión, y probar "olvidé mi contraseña" y "cambiar contraseña".
+4. En Brevo, revisar **Transactional** → **Logs** para ver que los envíos figuren como entregados.
+
+## 4. ¿Funcionará por un año?
+
+No se puede garantizar: depende de dos servicios gratuitos que pueden cambiar sus reglas (Render ya lo hizo en 2025 con el SMTP). Con el bloqueo de IP desactivado, lo más probable es que funcione el año sin tocarlo.
+
+| Riesgo | Probabilidad | Cómo se notaría | Qué hacer |
+|---|---|---|---|
+| Render cambia sus rangos de IP | Baja, pero ya ocurrió | Solo importa si se mantuvo el bloqueo: las invitaciones dejan de salir | Desactivar el bloqueo (paso 3.5) |
+| Brevo cambia el plan gratuito | Baja | Aviso por correo a `reflexia.devs@gmail.com` | Revisar sus condiciones o cambiar de proveedor |
+| Se filtra la clave de la API | Baja si solo está en Render | Envíos extraños en **Transactional** → **Logs** | Revocar la clave en Brevo y crear otra |
+| Google elimina la cuenta de Gmail por inactividad | Nula en un año (lo hace tras 2 años sin uso) | — | Entrar a la cuenta de vez en cuando |
+
+**Para que una falla no pase inadvertida:**
+
+1. **El error se muestra.** Si Brevo rechaza un envío, el administrador ve "No se pudo enviar la invitación" en la whitelist, en vez de una falla silenciosa (a implementar con el código).
+2. **Siempre hay respaldo.** Si Brevo falla, un superusuario puede seguir poniendo la contraseña en `/admin/` de Django, como hasta ahora.
+3. **Alguien revisa la bandeja** de `reflexia.devs@gmail.com`, donde Brevo manda sus avisos.
+
+## 5. Variables de entorno (propuesta)
+
+| Variable | Obligatoria | Uso |
+|---|---|---|
+| `BREVO_API_KEY` | En producción | Clave de la API de Brevo. Sin ella, el envío falla con un error claro. |
+| `DEFAULT_FROM_EMAIL` | Sí | Remitente y nombre que se muestra. |
+| `FRONTEND_URL` | Sí | Dirección del frontend para el enlace del correo. |
+| `PASSWORD_RESET_TIMEOUT` | No | Vigencia del enlace en segundos; por defecto, 72 horas. |
+
+## 6. Más adelante: dominio propio
+
+Para que el remitente no se reemplace (limitación 1) y los correos lleguen mejor, se necesita un dominio propio (por ejemplo, `reflexia.cl`) o un subdominio que entregue la universidad. Brevo lo autentica con registros DNS (código de Brevo, DKIM y DMARC) y desde ahí se envía como `no-responder@<dominio>`. Implica comprar el dominio o pedirlo a la UCEN.
+
+## Fuentes
+
+- Render: [salida a puertos SMTP bloqueada en el plan gratuito](https://render.com/changelog/free-web-services-will-no-longer-allow-outbound-traffic-to-smtp-ports) y [cómo enviar correo desde Render](https://render.com/articles/can-i-send-email-over-smtp-from-render).
+- Render: [IP de salida](https://render.com/docs/outbound-ip-addresses) y [cambio de rangos de octubre de 2025](https://render.com/changelog/adopting-new-outbound-ip-ranges-for-all-regions.md).
+- Brevo: [límites del plan gratuito](https://help.brevo.com/hc/en-us/articles/208580669) y [API de correo, 300 al día](https://www.brevo.com/features/email-api/).
+- Brevo: [requisitos de Gmail, Yahoo y Microsoft y reemplazo de remitentes gratuitos](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders) y [foro: remitente `t-sender-sib.com` en transaccionales](https://community.brevo.com/t/sender-information-from-parameter-being-t-sender-sib-com/973).
+- Brevo: [autorizar y bloquear IP de la API](https://help.brevo.com/hc/en-us/articles/5740111683858) y [seguridad de IP para desarrolladores](https://developers.brevo.com/docs/ip-security).
+- Google: [política de cuentas inactivas](https://support.google.com/accounts/answer/12418290).
