@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **265 pruebas en 11 archivos, todas pasan.**
+Al cierre de este documento: **276 pruebas en 11 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
@@ -42,7 +42,7 @@ Al cierre de este documento: **265 pruebas en 11 archivos, todas pasan.**
 | Archivo | Qué cubre | Pruebas | Tarea |
 |---|---|---|---|
 | [`tests_permisos.py`](#tests_permisospy-autenticación-y-permisos-por-rol) | Autenticación y permisos por rol | 37 | etapa 9 y B-8 |
-| [`tests_cuentas.py`](#tests_cuentaspy-cuentas-y-sesiones) | Cuentas y sesiones | 28 | B-4 |
+| [`tests_cuentas.py`](#tests_cuentaspy-cuentas-y-sesiones) | Cuentas y sesiones | 39 | B-4 |
 | [`tests_contrasenas.py`](#tests_contrasenaspy-contraseñas-por-correo) | Contraseñas por correo: invitación automática, reenvío, crear, recuperar y cambiar la contraseña | 51 | CAM-05 |
 | [`tests_errores.py`](#tests_errorespy-formato-uniforme-de-errores) | Formato uniforme de errores | 21 | etapa 10 y C-2 |
 | [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (raíz, salud, login de la API navegable, CORS, HTTPS y backend de TiDB) | 17 | B-3, B-6 y B-7 |
@@ -52,7 +52,7 @@ Al cierre de este documento: **265 pruebas en 11 archivos, todas pasan.**
 | [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 13 | B-10 |
 | [`tests_calificacion.py`](#tests_calificacionpy-nota-del-cuestionario) | Regla de la nota del cuestionario | 9 | B-Q1 |
 | [`tests_rendir.py`](#tests_rendirpy-rendir-el-cuestionario) | Rendir el cuestionario: el servidor corrige y guarda el intento | 23 | B-Q1 |
-| **Total** | 63 unitarias y 202 de integración | **265** | |
+| **Total** | 63 unitarias y 213 de integración | **276** | |
 
 ---
 
@@ -180,7 +180,7 @@ Sesión y whitelist. Comando: `python manage.py test reflexIA_App.tests_permisos
 
 ## `tests_cuentas.py`: Cuentas y sesiones
 
-La cuenta de Django se crea y se borra junto con la whitelist; cierre de sesión, vencimiento del token y bloqueo del login. **28 pruebas.** Tarea: B-4.
+La cuenta de Django se crea y se borra junto con la whitelist; cierre de sesión, vencimiento del token, bloqueo del login y cambio del nombre propio. **39 pruebas.** Tarea: B-4.
 
 ```bash
 python manage.py test reflexIA_App.tests_cuentas
@@ -241,6 +241,24 @@ Bloqueo tras contraseñas incorrectas (`bloqueo_login.py`). Comando: `python man
 | `test_el_correo_se_cuenta_sin_mayusculas` | Integración | Los fallos se cuentan por correo sin importar las mayúsculas. |
 | `test_el_bloqueo_de_un_correo_no_afecta_a_otro` | Integración | Bloquear un correo no afecta a otro. |
 | `test_un_formulario_incompleto_no_cuenta_como_intento` | Integración | Un formulario sin contraseña no cuenta como intento fallido. |
+
+### `NombrePropioTests`
+
+`PATCH /api/auth/yo/`: cada persona cambia su propio nombre ("Mi cuenta" y el modal de bienvenida). Comando: `python manage.py test reflexIA_App.tests_cuentas.NombrePropioTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_cambia_el_nombre_y_responde_como_get` | Integración | Guarda el nombre y responde lo mismo que `GET /api/auth/yo/`. |
+| `test_quita_los_espacios_del_inicio_y_del_final` | Integración | `"  Ana Pérez  "` se guarda como `"Ana Pérez"`. |
+| `test_no_cambia_el_correo_el_rol_ni_el_estado` | Integración | Si vienen `correo`, `rol` o `estado`, se ignoran. |
+| `test_rechaza_un_nombre_vacio` | Integración | Vacío o solo espacios: `400` con "Este campo no puede quedar vacío." en `campos.nombre`. |
+| `test_sin_nombre_responde_400` | Integración | Sin `nombre`: `400` con "Este campo es obligatorio.". |
+| `test_acepta_150_caracteres_y_rechaza_151` | Integración | El largo máximo es 150; con 151, "Puede tener como máximo 150 caracteres.". |
+| `test_sin_sesion_responde_401` | Integración | Sin sesión responde `401`. |
+| `test_un_correo_revocado_recibe_403` | Integración | Un correo revocado recibe `403` con `sin_permiso`. |
+| `test_un_superusuario_sin_whitelist_recibe_403` | Integración | Un superusuario sin correo en la whitelist recibe `403`: no hay dónde guardar el nombre. |
+| `test_put_no_esta_permitido` | Integración | `PUT` responde `405`: solo se acepta `PATCH`. |
+| `test_la_api_navegable_muestra_el_formulario` | Integración | La API navegable muestra el formulario para cambiar el nombre. |
 
 ## `tests_contrasenas.py`: Contraseñas por correo
 
