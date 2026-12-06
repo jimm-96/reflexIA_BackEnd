@@ -29,16 +29,34 @@ explica por qué se usa Brevo, qué limitaciones tiene y cómo configurarlo.
 | 5 | **Los correos pueden llegar a spam**, sobre todo en `@ucen.cl`, cuyo filtro no controlamos. | Una invitación en spam parece que nunca llegó. | Probar con una cuenta `@ucen.cl` real antes de invitar al curso, y avisar a los estudiantes que revisen spam. |
 | 6 | **Es un servicio externo** (Brevo, empresa francesa, bajo el RGPD europeo). | Recibe el correo institucional de cada persona y el enlace para crear su contraseña. Es tratamiento de datos personales por un tercero (Ley 21.719). | Enviar solo lo mínimo (correo y enlace, sin nombres ni notas). Activar la verificación en dos pasos en Gmail y en Brevo. Mencionarlo a la cliente. |
 | 7 | **La clave de la API da acceso a enviar correos a nombre del proyecto.** | Este repositorio es **público**: si la clave se sube, cualquiera puede usarla. | La clave va solo en las variables de Render y en el `.env` local, que no se sube. Si se filtra, se revoca en Brevo y se crea otra. |
+| 8 | **La clave puede desactivarse si pasa 90 días sin uso**, aunque se haya creado "sin vencimiento". Brevo lo describe para las claves SMTP; para las de API no se pudo confirmar (ver abajo). | Lo que cuenta es que **salga algún correo**: una invitación, un "olvidé mi contraseña" o una prueba. Agregar correos a la whitelist sin presionar el botón de invitación no envía nada y no cuenta. En vacaciones de verano pueden pasar más de 90 días sin envíos. | Enviar un correo de prueba cada 2 meses y revisar la clave antes de cada semestre (ver abajo). |
+
+### Limitación 8: la clave inactiva
+
+**Qué se sabe.** Al crear la clave se puede elegir una fecha de vencimiento o "sin vencimiento"; la de ReflexIA se creó sin vencimiento, así que **no vence por fecha**. Aparte, las notas de versión de Brevo dicen que una clave sin fecha **se desactiva sola tras 90 días sin uso**. Su centro de ayuda lo explica para las claves SMTP; si aplica igual a las de API no se pudo comprobar, porque Brevo no deja leer esas páginas de forma automática. Para salir de la duda, revisar en **SMTP & API** → **API Keys** qué dice Brevo sobre el vencimiento de `reflexia-render`.
+
+**Qué pasa si se desactiva:**
+
+- Brevo sigue funcionando: la cuenta y el remitente no cambian; solo se desactiva **esa clave**.
+- ReflexIA no puede enviar correos (invitaciones ni recuperaciones) hasta cargar una clave nueva. El resto de la app funciona igual: login, talleres, panel docente.
+- La whitelist muestra "No se pudo enviar la invitación" y queda el respaldo de poner la contraseña en `/admin/` de Django.
+- Arreglarlo toma unos 5 minutos: crear otra clave (paso 3.4) y cambiar `BREVO_API_KEY` en Render.
+
+**Cómo evitarlo:**
+
+1. **Cada 2 meses**, alguien del equipo usa "olvidé mi contraseña" con su propia cuenta. Eso envía un correo real y reinicia el contador. Conviene dejarlo como recordatorio en un calendario compartido.
+2. **Antes de cada semestre**, antes de invitar al curso, revisar en Brevo que la clave siga activa; si no, crear otra.
+3. La clave actual se creó el 06-12-2026: el primer envío real tiene que ocurrir **antes de principios de marzo de 2027**.
 
 ### La peor: el reemplazo del remitente Gmail
 
-De las siete, la limitación 1 es la más grave:
+De las ocho, la limitación 1 es la más grave:
 
 - **Afecta a todos los correos**, no a algunos.
 - **Pega en lo más importante.** Sin la invitación, la persona no crea su contraseña y no puede entrar. Un remitente que no reconoce tiene más probabilidad de terminar en spam o de no abrirse, y se suma a la limitación 5.
 - **No se arregla configurando.** Se necesita un dominio propio o un subdominio de la UCEN (sección 6), es decir, plata o un trámite.
 
-Las demás se resuelven sin costo: la 4 desactivando el bloqueo, la 2 no afecta con invitaciones por botón y la 3 es solo estética.
+Las demás se resuelven sin costo: la 4 desactivando el bloqueo, la 8 con un envío de prueba cada 2 meses, la 2 no afecta con invitaciones por botón y la 3 es solo estética.
 
 **Qué hacer:** probar apenas esté el código con una cuenta `@ucen.cl` real (paso 3.8). Si la invitación llega a la bandeja principal, basta con Gmail. Si cae en spam, conseguir un dominio; el código no cambia, solo `DEFAULT_FROM_EMAIL` y los registros DNS. Mientras tanto, avisar a los estudiantes que revisen spam.
 
@@ -68,7 +86,10 @@ Brevo avisará que el remitente es gratuito y se reemplazará (limitación 1). E
 
 1. Ir a **SMTP & API** → **API Keys** → **Generate a new API key**.
 2. Nombre: `reflexia-render`.
-3. Copiar la clave apenas aparece: Brevo no la vuelve a mostrar. Pegarla directo en Render (paso 3.6), sin guardarla en archivos del proyecto ni en chats.
+3. Acceso **Restricted**: en **Transactional emails** elegir **All** (es lo que permite enviar) y dejar todo lo demás en **None**.
+4. **MCP** desactivado: sirve para conectar asistentes de IA a la cuenta y ReflexIA no lo usa.
+5. Vencimiento: **sin vencimiento**. Igual puede desactivarse tras 90 días sin uso (limitación 8).
+6. Copiar la clave apenas aparece: Brevo no la vuelve a mostrar. Pasarla a Render (paso 3.6) sin guardarla en archivos del proyecto ni en chats; para enviarla a otra persona, usar un enlace temporal cifrado que venza.
 
 ### 3.5 Desactivar el bloqueo de IP
 
@@ -107,10 +128,11 @@ Cuando el código esté desplegado:
 
 ## 4. ¿Funcionará por un año?
 
-No se puede garantizar: depende de dos servicios gratuitos que pueden cambiar sus reglas (Render ya lo hizo en 2025 con el SMTP). Con el bloqueo de IP desactivado, lo más probable es que funcione el año sin tocarlo.
+No se puede garantizar: depende de dos servicios gratuitos que pueden cambiar sus reglas (Render ya lo hizo en 2025 con el SMTP). **No funciona sin tocarlo:** como mínimo hay que enviar un correo cada menos de 90 días para que la clave no se desactive (limitación 8). Con eso y el bloqueo de IP desactivado, lo más probable es que funcione el año.
 
 | Riesgo | Probabilidad | Cómo se notaría | Qué hacer |
 |---|---|---|---|
+| La clave se desactiva por 90 días sin envíos | **Media**: pasa si nadie envía correos en vacaciones | Las invitaciones y recuperaciones dejan de salir; la whitelist muestra el error | Prueba cada 2 meses; si ya pasó, crear otra clave y cambiarla en Render |
 | Render cambia sus rangos de IP | Baja, pero ya ocurrió | Solo importa si se mantuvo el bloqueo: las invitaciones dejan de salir | Desactivar el bloqueo (paso 3.5) |
 | Brevo cambia el plan gratuito | Baja | Aviso por correo a `reflexia.devs@gmail.com` | Revisar sus condiciones o cambiar de proveedor |
 | Se filtra la clave de la API | Baja si solo está en Render | Envíos extraños en **Transactional** → **Logs** | Revocar la clave en Brevo y crear otra |
@@ -141,5 +163,6 @@ Para que el remitente no se reemplace (limitación 1) y los correos lleguen mejo
 - Render: [IP de salida](https://render.com/docs/outbound-ip-addresses) y [cambio de rangos de octubre de 2025](https://render.com/changelog/adopting-new-outbound-ip-ranges-for-all-regions.md).
 - Brevo: [límites del plan gratuito](https://help.brevo.com/hc/en-us/articles/208580669) y [API de correo, 300 al día](https://www.brevo.com/features/email-api/).
 - Brevo: [requisitos de Gmail, Yahoo y Microsoft y reemplazo de remitentes gratuitos](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders) y [foro: remitente `t-sender-sib.com` en transaccionales](https://community.brevo.com/t/sender-information-from-parameter-being-t-sender-sib-com/973).
+- Brevo: [crear y administrar claves de API](https://help.brevo.com/hc/en-us/articles/209467485), [claves SMTP y su vencimiento por inactividad](https://help.brevo.com/hc/en-us/articles/7959631848850) y [notas de versión: vencimiento de las claves](https://www.brevo.com/releases/api-expiry-dates/).
 - Brevo: [autorizar y bloquear IP de la API](https://help.brevo.com/hc/en-us/articles/5740111683858) y [seguridad de IP para desarrolladores](https://developers.brevo.com/docs/ip-security).
 - Google: [política de cuentas inactivas](https://support.google.com/accounts/answer/12418290).
