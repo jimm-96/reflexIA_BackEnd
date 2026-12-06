@@ -1,0 +1,11 @@
+{% extends "correos/base.html" %}
+{% block contenido %}
+<p style="margin:0 0 16px;">Hola:</p>
+<p style="margin:0 0 24px;">Te dieron acceso a ReflexIA. Para entrar, primero crea tu contraseña.</p>
+<p style="margin:0 0 24px;">
+  <a href="{{ enlace }}" style="display:inline-block; background:#2563eb; color:#ffffff; text-decoration:none; padding:12px 24px; border-radius:6px; font-weight:bold;">Crear mi contraseña</a>
+</p>
+<p style="margin:0 0 16px;">El enlace vence en {{ horas }} horas y sirve una sola vez. Si venció, pide uno nuevo con «¿Olvidaste tu contraseña?» en el inicio de sesión.</p>
+<p style="margin:0 0 16px;">Para iniciar sesión, tu usuario es este mismo correo.</p>
+<p style="margin:0; color:#52525b;">Si no esperabas este correo, puedes ignorarlo.</p>
+{% endblock %}

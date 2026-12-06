@@ -1,0 +1,10 @@
+{% extends "correos/base.html" %}
+{% block contenido %}
+<p style="margin:0 0 16px;">Hola:</p>
+<p style="margin:0 0 24px;">Pediste crear una nueva contraseña para ReflexIA.</p>
+<p style="margin:0 0 24px;">
+  <a href="{{ enlace }}" style="display:inline-block; background:#2563eb; color:#ffffff; text-decoration:none; padding:12px 24px; border-radius:6px; font-weight:bold;">Crear una nueva contraseña</a>
+</p>
+<p style="margin:0 0 16px;">El enlace vence en {{ horas }} horas y sirve una sola vez. Tu contraseña actual sigue funcionando hasta que crees la nueva.</p>
+<p style="margin:0; color:#52525b;">Si no lo pediste tú, puedes ignorar este correo: tu contraseña no cambia.</p>
+{% endblock %}
