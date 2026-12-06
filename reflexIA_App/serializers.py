@@ -62,6 +62,21 @@ class UsuarioAutorizadoSerializer(serializers.ModelSerializer):
         return getattr(usuario, 'invitacion', None)
 
 
+class NombrePropioSerializer(serializers.ModelSerializer):
+    """
+    PATCH /api/auth/yo/: el nombre de quien tiene la sesión iniciada.
+
+    Solo tiene `nombre`, así nadie cambia su propio rol, estado o correo.
+    Se quitan los espacios del inicio y del final; vacío no se acepta.
+    """
+
+    nombre = serializers.CharField(max_length=150)
+
+    class Meta:
+        model = UsuarioAutorizado
+        fields = ('nombre',)
+
+
 # Contraseñas (docs/correo-brevo.md). Las contraseñas no se recortan: un
 # espacio al inicio o al final es parte de la contraseña.
 

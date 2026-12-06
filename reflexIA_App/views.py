@@ -72,6 +72,7 @@ from .serializers import (
     ImpulsoSerializer,
     InnovacionSerializer,
     IntentoCuestionarioSerializer,
+    NombrePropioSerializer,
     PreguntaTeoricaEstudianteSerializer,
     PreguntaTeoricaSerializer,
     RecuperarContrasenaSerializer,
@@ -168,7 +169,7 @@ class RegistrosPropiosMixin:
 # ─────────────────────────────────────────────
 
 
-class UsuarioActualView(APIView):
+class UsuarioActualView(GenericAPIView):
     """
     GET /api/auth/yo/: quién soy y con qué rol (HU-08).
 
@@ -179,19 +180,44 @@ class UsuarioActualView(APIView):
     `id` es el de `UsuarioAutorizado` (no el de la cuenta de Django): es el
     que el frontend envía como `estudiante` al crear una reflexión o un
     intento. Un superusuario sin whitelist recibe `null`.
+
+    PATCH /api/auth/yo/: cambia el nombre propio ("Mi cuenta" y el modal de
+    bienvenida). Recibe solo `nombre`: si vienen `correo`, `rol` o `estado`,
+    se ignoran. Responde lo mismo que GET, con el nombre nuevo.
     """
 
     permission_classes = [EstaEnWhitelist]
+    serializer_class = NombrePropioSerializer
+
+    def get_object(self):
+        # El registro de la whitelist de quien hace la petición. La API
+        # navegable lo usa para llenar el formulario con el nombre actual.
+        return obtener_usuario_reflexia(self.request)
 
     def get(self, request):
-        usuario = obtener_usuario_reflexia(request)
-        return Response({
+        return Response(self._datos(request, self.get_object()))
+
+    def patch(self, request):
+        usuario = self.get_object()
+        if usuario is None:
+            # Un superusuario sin correo en la whitelist no tiene dónde guardarlo.
+            raise PermissionDenied(
+                'Tu cuenta no tiene un correo en la whitelist: no hay dónde guardar el nombre.'
+            )
+
+        serializer = self.get_serializer(usuario, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(self._datos(request, usuario))
+
+    def _datos(self, request, usuario):
+        return {
             'id': usuario.id if usuario else None,
             'correo': usuario.correo if usuario else request.user.email,
             'nombre': usuario.nombre if usuario else request.user.get_full_name(),
             'rol': usuario.rol if usuario else None,
             'es_superusuario': es_superusuario(request),
-        })
+        }
 
 
 class IniciarSesionView(ObtainAuthToken):
