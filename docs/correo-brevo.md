@@ -32,7 +32,7 @@ Al principio se pensó enviarla con un botón. Se cambió por el envío inmediat
 1. **El correo se envía después de guardar** la autorización (`transaction.on_commit`): si el guardado falla, no sale nada.
 2. **Un envío fallido no deshace la autorización.** La cuenta queda creada y la whitelist la muestra como "invitación pendiente", con el botón para reenviar.
 3. **Solo se invita a quien no tiene contraseña.** Restablecer un correo revocado vuelve a invitar únicamente si esa cuenta nunca creó su contraseña.
-4. **Carga masiva:** se envía en lote para no alargar la respuesta en Render gratis; mientras tanto, la whitelist muestra un estado de carga.
+4. **Carga masiva: un correo por petición.** El backend no tiene una ruta para cargar varios correos: el frontend envía un `POST /usuarios/` por cada correo, de 5 en 5, y cada petición envía su propia invitación. Así, la carga uno por uno, la carga masiva y `/admin/` usan el mismo camino, y un envío fallido solo deja pendiente ese correo. Cada petición tarda un poco más, pero es espera de red y no de CPU; en un curso de unos 40 estudiantes son algunos segundos más, y mientras tanto la whitelist muestra un estado de carga. Si algún día se cargan cientos de correos a la vez, se puede agregar una ruta de carga masiva que envíe en lote, sin cambiar el correo.
 5. **Más de 300 en un día:** los que no alcanzan a salir quedan pendientes y se reenvían al día siguiente con el botón.
 
 ## 2. Limitaciones de Brevo
