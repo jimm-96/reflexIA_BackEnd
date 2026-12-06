@@ -104,6 +104,18 @@ class PermisoPorRol(BasePermission):
         return usuario.rol in roles
 
 
+class EsAdministrador(BasePermission):
+    """Solo el rol administrador (acciones propias, como reenviar una invitación)."""
+
+    message = 'Tu rol no tiene permiso para realizar esta acción.'
+
+    def has_permission(self, request, view):
+        if es_superusuario(request):
+            return True
+        usuario = obtener_usuario_reflexia(request)
+        return usuario is not None and usuario.rol == 'admin'
+
+
 class EsEstudiante(BasePermission):
     """Solo el rol estudiante (acciones propias, como pedir un impulso)."""
 

@@ -38,6 +38,7 @@ from rest_framework.views import exception_handler
 
 from .authentication import SesionVencida
 from .bloqueo_login import CuentaBloqueada
+from .correos import AccesoRevocado, CorreoNoEnviado, CuentaYaActivada, EnlaceInvalido
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,11 @@ logger = logging.getLogger(__name__)
 CODIGOS_DE_ERROR = [
     (SesionVencida, 'sesion_vencida'),
     (CuentaBloqueada, 'cuenta_bloqueada'),
+    # Contraseñas por correo (correos.py).
+    (EnlaceInvalido, 'enlace_invalido'),
+    (CuentaYaActivada, 'cuenta_activada'),
+    (AccesoRevocado, 'acceso_revocado'),
+    (CorreoNoEnviado, 'correo_no_enviado'),
     (exceptions.ValidationError, 'validacion'),
     (exceptions.ParseError, 'json_invalido'),
     (exceptions.NotAuthenticated, 'no_autenticado'),

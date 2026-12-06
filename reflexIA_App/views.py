@@ -1,13 +1,24 @@
-from django.contrib.auth import logout
+import logging
+import math
+
+from django.contrib.auth import get_user_model, logout, update_session_auth_hash
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from rest_framework import filters, viewsets
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import action
 from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
-from rest_framework.exceptions import ErrorDetail, NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import ErrorDetail, NotFound, PermissionDenied, Throttled, ValidationError
 from rest_framework.exceptions import APIException
+from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 
 from .authentication import esta_vencido, vencimiento
@@ -19,6 +30,21 @@ from .bloqueo_login import (
     segundos_de_bloqueo,
 )
 from .calificacion import aprueba, calcular_nota
+from .correos import (
+    AccesoRevocado,
+    CorreoNoEnviado,
+    CuentaYaActivada,
+    EnlaceInvalido,
+    enviar_invitacion,
+    enviar_recuperacion,
+)
+from .cuentas import (
+    anotar_cuenta_activada,
+    cuenta_de,
+    es_administrada_a_mano,
+    esta_activada,
+    obtener_o_crear_cuenta,
+)
 from .impulsos_ia import ImpulsoIAError, generar_impulso
 from .models import (
     Evaluacion,
@@ -31,6 +57,7 @@ from .models import (
     UsuarioAutorizado,
 )
 from .permissions import (
+    EsAdministrador,
     EsEstudiante,
     EstaEnWhitelist,
     PermisoPorRol,
@@ -38,6 +65,8 @@ from .permissions import (
     obtener_usuario_reflexia,
 )
 from .serializers import (
+    CambiarContrasenaSerializer,
+    CrearContrasenaSerializer,
     EstudianteSerializer,
     EvaluacionSerializer,
     ImpulsoSerializer,
@@ -45,12 +74,15 @@ from .serializers import (
     IntentoCuestionarioSerializer,
     PreguntaTeoricaEstudianteSerializer,
     PreguntaTeoricaSerializer,
+    RecuperarContrasenaSerializer,
     ReflexionSerializer,
     RendirCuestionarioSerializer,
     RetroalimentacionSerializer,
     TallerSerializer,
     UsuarioAutorizadoSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 # Roles de la whitelist (UsuarioAutorizado.ROL_CHOICES).
 ESTUDIANTE = 'student'
@@ -229,6 +261,178 @@ class CerrarSesionView(APIView):
         return Response({'mensaje': 'Sesión cerrada.'})
 
 
+# ─────────────────────────────────────────────
+# Contraseñas por correo (docs/correo-brevo.md)
+# ─────────────────────────────────────────────
+
+
+def _validar_contrasena(password, cuenta, campo):
+    """Aplica los validadores de Django (largo, muy común, solo números, parecida al correo)."""
+    try:
+        validate_password(password, user=cuenta)
+    except DjangoValidationError as error:
+        raise ValidationError({campo: error.messages})
+
+
+def _cuenta_del_enlace(uid, token):
+    """La cuenta del enlace del correo. Si el enlace no sirve, 400 `enlace_invalido`."""
+    try:
+        cuenta = get_user_model().objects.get(pk=force_str(urlsafe_base64_decode(uid)))
+    except (TypeError, ValueError, OverflowError, DjangoValidationError, get_user_model().DoesNotExist):
+        raise EnlaceInvalido()
+    if es_administrada_a_mano(cuenta) or not default_token_generator.check_token(cuenta, token):
+        raise EnlaceInvalido()
+    return cuenta
+
+
+class CrearContrasenaView(GenericAPIView):
+    """
+    POST /api/auth/crear-contrasena/: crea la contraseña con el enlace del correo.
+
+    Recibe `uid` y `token` (vienen en el enlace de la invitación o de la
+    recuperación) y `password`. Es pública: quien tiene el enlace aún no
+    puede iniciar sesión.
+
+    - Enlace inválido, ya usado o vencido (72 horas): 400 `enlace_invalido`.
+    - Contraseña que no cumple los validadores de Django: 400 `validacion`,
+      con los motivos en `campos.password`.
+
+    Al guardarla, el enlace deja de servir y se cierran las sesiones abiertas
+    de esa cuenta: si alguien conocía la contraseña anterior, queda fuera.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = CrearContrasenaSerializer
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        datos = serializer.validated_data
+
+        cuenta = _cuenta_del_enlace(datos['uid'], datos['token'])
+        _validar_contrasena(datos['password'], cuenta, 'password')
+
+        cuenta.set_password(datos['password'])
+        cuenta.save(update_fields=['password'])
+        Token.objects.filter(user=cuenta).delete()
+        return Response({'mensaje': 'Tu contraseña quedó guardada. Ya puedes iniciar sesión con tu correo.'})
+
+
+class LimiteRecuperarPorIP(AnonRateThrottle):
+    # 10 pedidos por hora desde una misma IP (settings.DEFAULT_THROTTLE_RATES).
+    scope = 'recuperar_ip'
+
+
+class LimiteRecuperarPorCorreo(SimpleRateThrottle):
+    """3 pedidos por hora para un mismo correo, aunque lleguen de varias IP."""
+
+    scope = 'recuperar_correo'
+
+    def get_cache_key(self, request, view):
+        correo = request.data.get('correo') if hasattr(request.data, 'get') else None
+        if not isinstance(correo, str) or not correo.strip():
+            return None  # Sin correo no se cuenta: la vista responde 400.
+        return self.cache_format % {'scope': self.scope, 'ident': correo.strip().lower()}
+
+
+class RecuperarContrasenaView(GenericAPIView):
+    """
+    POST /api/auth/recuperar/: envía un enlace para crear una nueva contraseña.
+
+    Recibe `correo`. **Siempre responde lo mismo**, exista o no el correo,
+    para no revelar quién está en la whitelist. Solo envía el correo si está
+    activo en la whitelist y su cuenta no se administra a mano:
+
+    - si la cuenta ya tenía contraseña, el correo de recuperación;
+    - si aún no la creó, la invitación (sirve igual para crearla).
+
+    Un envío fallido solo queda en el log: la respuesta no puede decirlo sin
+    revelar que el correo existe.
+
+    Límites (cada pedido puede gastar un correo del cupo diario de Brevo):
+    10 por hora desde una IP y 3 por hora para un mismo correo. Al pasarlos,
+    429 `demasiadas_peticiones`.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = RecuperarContrasenaSerializer
+    throttle_classes = [LimiteRecuperarPorIP, LimiteRecuperarPorCorreo]
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        correo = serializer.validated_data['correo'].strip().lower()
+
+        autorizado = UsuarioAutorizado.objects.filter(correo=correo, estado='active').exists()
+        cuenta = cuenta_de(correo) if autorizado else None
+        if cuenta is not None and not es_administrada_a_mano(cuenta):
+            try:
+                if esta_activada(cuenta):
+                    enviar_recuperacion(cuenta)
+                else:
+                    enviar_invitacion(cuenta)
+            except Exception:
+                logger.exception('No se pudo enviar el correo de recuperación a la cuenta %s', cuenta.pk)
+
+        return Response({
+            'mensaje': (
+                'Si el correo está autorizado en ReflexIA, te enviamos un enlace para '
+                'crear una nueva contraseña. Revisa también la carpeta de spam.'
+            ),
+        })
+
+    def throttled(self, request, wait):
+        minutos = max(1, math.ceil((wait or 60) / 60))
+        unidad = 'minuto' if minutos == 1 else 'minutos'
+        raise Throttled(
+            wait,
+            detail=f'Pediste demasiados enlaces. Vuelve a intentarlo en {minutos} {unidad}.',
+        )
+
+
+class CambiarContrasenaView(GenericAPIView):
+    """
+    POST /api/auth/cambiar-contrasena/: cambia la contraseña con la sesión iniciada.
+
+    Recibe `password_actual` y `password_nueva`. La nueva pasa por los
+    validadores de Django.
+
+    Responde un **token nuevo** (`token` y `vence`, como el login): la
+    contraseña nueva cierra la sesión en los otros equipos, y el frontend
+    sigue con el token nuevo en este.
+    """
+
+    permission_classes = [EstaEnWhitelist]
+    serializer_class = CambiarContrasenaSerializer
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        datos = serializer.validated_data
+        cuenta = request.user
+
+        if not cuenta.check_password(datos['password_actual']):
+            raise ValidationError({'password_actual': ['La contraseña actual no es correcta.']})
+        _validar_contrasena(datos['password_nueva'], cuenta, 'password_nueva')
+
+        cuenta.set_password(datos['password_nueva'])
+        cuenta.save(update_fields=['password'])
+
+        Token.objects.filter(user=cuenta).delete()
+        token = Token.objects.create(user=cuenta)
+        # En la API navegable (sesión de Django), mantiene la sesión abierta.
+        if isinstance(request.successful_authenticator, SessionAuthentication):
+            update_session_auth_hash(request, cuenta)
+
+        return Response({
+            'mensaje': 'Tu contraseña cambió.',
+            'token': token.key,
+            'vence': vencimiento(token),
+        })
+
+
 class RutaNoEncontradaView(APIView):
     """
     Responde 404 en JSON a cualquier ruta de /api/ que no existe.
@@ -295,6 +499,38 @@ class UsuarioAutorizadoViewSet(ViewSetConRoles):
     roles_lectura = {ADMINISTRADOR}
     roles_creacion = {ADMINISTRADOR}
     roles_edicion = {ADMINISTRADOR}
+
+    def get_queryset(self):
+        # `cuenta_activada` de todos los correos en una sola consulta.
+        return anotar_cuenta_activada(super().get_queryset())
+
+    @action(detail=True, methods=['post'], permission_classes=[EstaEnWhitelist, EsAdministrador])
+    def invitar(self, request, pk=None):
+        """
+        POST /api/usuarios/<id>/invitar/: reenvía la invitación por correo.
+
+        Es el respaldo del envío automático: para un enlace vencido, un envío
+        fallido o el cupo diario agotado. Un enlace nuevo no anula el anterior.
+
+        - Cuenta que ya creó su contraseña: 409 `cuenta_activada`.
+        - Correo revocado: 409 `acceso_revocado`.
+        - Brevo no envía el correo: 503 `correo_no_enviado`.
+        """
+        usuario = self.get_object()
+        if usuario.estado != 'active':
+            raise AccesoRevocado()
+
+        cuenta = obtener_o_crear_cuenta(usuario.correo)
+        if es_administrada_a_mano(cuenta) or esta_activada(cuenta):
+            raise CuentaYaActivada()
+
+        try:
+            enviar_invitacion(cuenta)
+        except Exception:
+            logger.exception('No se pudo reenviar la invitación al usuario autorizado %s', usuario.pk)
+            raise CorreoNoEnviado()
+
+        return Response({'mensaje': f'Invitación enviada a {usuario.correo}.'})
 
 
 class EstudianteViewSet(ViewSetConRoles):

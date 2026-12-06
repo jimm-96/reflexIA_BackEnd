@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
+from .cuentas import cuenta_de, esta_activada
 from .models import (
     Alternativa,
     Evaluacion,
@@ -29,6 +30,12 @@ class UsuarioAutorizadoSerializer(serializers.ModelSerializer):
             ),
         ]
     )
+    # True si la cuenta ya creó su contraseña; false = invitación pendiente.
+    cuenta_activada = serializers.SerializerMethodField()
+    # Resultado de la invitación que envió esta misma petición (al autorizar,
+    # restablecer o corregir el correo): {"enviada": true}, o el error con
+    # el formato de docs/errores.md y "enviada": false. null si no se envió.
+    invitacion = serializers.SerializerMethodField()
 
     class Meta:
         model = UsuarioAutorizado
@@ -44,6 +51,40 @@ class UsuarioAutorizadoSerializer(serializers.ModelSerializer):
         except DjangoValidationError as error:
             raise serializers.ValidationError(error.messages)
         return correo
+
+    def get_cuenta_activada(self, usuario):
+        # Al listar, la vista ya lo calculó para todos en una sola consulta.
+        if hasattr(usuario, 'tiene_contrasena'):
+            return usuario.tiene_contrasena
+        return esta_activada(cuenta_de(usuario.correo))
+
+    def get_invitacion(self, usuario):
+        return getattr(usuario, 'invitacion', None)
+
+
+# Contraseñas (docs/correo-brevo.md). Las contraseñas no se recortan: un
+# espacio al inicio o al final es parte de la contraseña.
+
+
+class CrearContrasenaSerializer(serializers.Serializer):
+    """POST /api/auth/crear-contrasena/: los datos del enlace y la contraseña nueva."""
+
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    password = serializers.CharField(trim_whitespace=False, style={'input_type': 'password'})
+
+
+class RecuperarContrasenaSerializer(serializers.Serializer):
+    """POST /api/auth/recuperar/: el correo que olvidó su contraseña."""
+
+    correo = serializers.EmailField()
+
+
+class CambiarContrasenaSerializer(serializers.Serializer):
+    """POST /api/auth/cambiar-contrasena/: la contraseña actual y la nueva."""
+
+    password_actual = serializers.CharField(trim_whitespace=False, style={'input_type': 'password'})
+    password_nueva = serializers.CharField(trim_whitespace=False, style={'input_type': 'password'})
 
 
 class EstudianteSerializer(serializers.ModelSerializer):
