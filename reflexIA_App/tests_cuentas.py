@@ -6,6 +6,7 @@ Pruebas de cuentas y sesiones (tarea B-4).
 - POST /api/auth/salir/ cierra la sesión.
 - El token vence a las TOKEN_HORAS desde que se inició sesión.
 - Tras 5 contraseñas incorrectas, el correo queda bloqueado 6 minutos.
+- PATCH /api/auth/yo/ cambia el nombre propio, y nada más.
 """
 
 from datetime import timedelta
@@ -324,3 +325,94 @@ class BloqueoDelLoginTests(SesionTestCase):
             APIClient().post('/api/auth/token/', {'username': 'sesion@ucen.cl'}, format='json')
 
         self.assertEqual(self.intentar('clave-segura-123').status_code, 200)
+
+
+class NombrePropioTests(TestCase):
+    """PATCH /api/auth/yo/: cada persona cambia su propio nombre ("Mi cuenta")."""
+
+    def setUp(self):
+        self.usuario = UsuarioAutorizado.objects.create(correo='ana@ucen.cl', nombre='')
+        self.cliente = APIClient()
+        self.cliente.force_authenticate(user=User.objects.get(username='ana@ucen.cl'))
+
+    def cambiar(self, datos, cliente=None):
+        return (cliente or self.cliente).patch('/api/auth/yo/', datos, format='json')
+
+    def assertErrorDeNombre(self, response, mensaje):
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(response.data['error'], 'validacion')
+        self.assertEqual(response.data['campos']['nombre'], [mensaje])
+
+    def test_cambia_el_nombre_y_responde_como_get(self):
+        response = self.cambiar({'nombre': 'Ana Pérez'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, self.cliente.get('/api/auth/yo/').data)
+        self.assertEqual(response.data['nombre'], 'Ana Pérez')
+        self.usuario.refresh_from_db()
+        self.assertEqual(self.usuario.nombre, 'Ana Pérez')
+
+    def test_quita_los_espacios_del_inicio_y_del_final(self):
+        response = self.cambiar({'nombre': '  Ana Pérez  '})
+
+        self.assertEqual(response.data['nombre'], 'Ana Pérez')
+
+    def test_no_cambia_el_correo_el_rol_ni_el_estado(self):
+        response = self.cambiar({
+            'nombre': 'Ana', 'correo': 'otra@ucen.cl', 'rol': 'admin', 'estado': 'revoked',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.usuario.refresh_from_db()
+        self.assertEqual(
+            (self.usuario.correo, self.usuario.rol, self.usuario.estado),
+            ('ana@ucen.cl', 'student', 'active'),
+        )
+
+    def test_rechaza_un_nombre_vacio(self):
+        for vacio in ('', '   '):
+            with self.subTest(nombre=vacio):
+                self.assertErrorDeNombre(self.cambiar({'nombre': vacio}), 'Este campo no puede quedar vacío.')
+
+    def test_sin_nombre_responde_400(self):
+        self.assertErrorDeNombre(self.cambiar({}), 'Este campo es obligatorio.')
+
+    def test_acepta_150_caracteres_y_rechaza_151(self):
+        self.assertEqual(self.cambiar({'nombre': 'a' * 150}).status_code, 200)
+
+        self.assertErrorDeNombre(
+            self.cambiar({'nombre': 'a' * 151}), 'Puede tener como máximo 150 caracteres.',
+        )
+
+    def test_sin_sesion_responde_401(self):
+        self.assertEqual(self.cambiar({'nombre': 'Ana'}, cliente=APIClient()).status_code, 401)
+
+    def test_un_correo_revocado_recibe_403(self):
+        self.usuario.estado = 'revoked'
+        self.usuario.save()
+
+        response = self.cambiar({'nombre': 'Ana'})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.data['error'], 'sin_permiso')
+
+    def test_un_superusuario_sin_whitelist_recibe_403(self):
+        cliente = APIClient()
+        cliente.force_authenticate(user=User.objects.create_superuser(username='root', password=None))
+
+        response = self.cambiar({'nombre': 'Root'}, cliente=cliente)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.data['error'], 'sin_permiso')
+        self.assertIn('whitelist', response.data['mensaje'])
+
+    def test_put_no_esta_permitido(self):
+        response = self.cliente.put('/api/auth/yo/', {'nombre': 'Ana'}, format='json')
+
+        self.assertEqual(response.status_code, 405)
+
+    def test_la_api_navegable_muestra_el_formulario(self):
+        response = self.cliente.get('/api/auth/yo/', HTTP_ACCEPT='text/html')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'PATCH')
