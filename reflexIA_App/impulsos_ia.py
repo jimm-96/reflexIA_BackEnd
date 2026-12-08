@@ -5,6 +5,10 @@ La IA propone un nivel del 1 al 4 por criterio y escribe orientaciones para
 el estudiante. La nota sugerida la calcula el backend con la escala de
 `rubricas.py`, y la oficial la pone siempre el profesor guía.
 
+Desde el segundo impulso, la IA evalúa solo los criterios cuyas preguntas
+cambiaron (rubricas.py, `preguntas_por_criterio`); los demás conservan el
+nivel anterior. Así el mismo texto no cambia de nivel entre un impulso y otro.
+
 En la misma llamada, la IA revisa si quedaron datos personales que las
 reglas locales no vieron (datos_sensibles.py): si los hay, el impulso no se
 guarda ni descuenta el intento.
@@ -32,10 +36,13 @@ from .rubricas import (
     NIVEL_MAXIMO,
     NIVELES,
     TALLERES,
+    VERSION_RUBRICA,
+    normalizar,
     nota_desde_puntaje,
     preguntas_del_criterio,
     puntaje_maximo,
     respuestas_del_taller,
+    textos_del_relato,
 )
 
 logger = logging.getLogger(__name__)
@@ -112,6 +119,7 @@ Regla de oro: reflexionar no es quejarse; el foco vuelve siempre a qué control 
 Tu tarea:
 1. Evalúa cada criterio de la rúbrica con un nivel: 1 Inicial, 2 Básico, 3 Competente o 4 Destacado. Básate solo en lo que el estudiante escribió. Si no hay evidencia de un criterio, asigna 1.
    Exige solo lo que pide la descripción del criterio y la etapa del taller: no pidas elementos de etapas posteriores (por ejemplo, teoría o autores en los talleres 1 y 2, que todavía no teorizan).
+   Si un criterio trae "nivel_conservado", sus respuestas no cambiaron desde el impulso anterior: no lo evalúes ni lo incluyas en "criterios", y toma ese nivel como dado al escribir las pistas, el comentario general y la justificación docente.
 2. Para cada criterio, escribe una justificación breve (máximo dos oraciones) para el profesor guía: qué hay y qué falta en el texto.
 3. Escribe pistas para el estudiante sobre los criterios con nivel 1 a 3 (entre 2 y 8 pistas, como máximo {MAXIMO_PISTAS_POR_CRITERIO} por criterio; prioriza los de menor nivel). Cada pista es una pregunta abierta o una indicación general, dice en qué pregunta del formulario ("paso") trabajar y a qué criterio apunta. El paso debe ser una de las "preguntas" indicadas para ese criterio en la rúbrica.
 4. Escribe un comentario general para el estudiante (dos a cuatro oraciones): reconoce lo logrado y señala hacia dónde profundizar.
@@ -127,9 +135,22 @@ Reglas:
 - Responde solo con el JSON pedido, sin texto adicional."""
 
 
-def _mensajes(reflexion, respuestas):
+def _criterio_para_la_ia(numero, clave, nombre, descripcion, conservados):
+    criterio = {
+        'criterio': clave,
+        'nombre': nombre,
+        'descripcion': descripcion,
+        'preguntas': list(preguntas_del_criterio(numero, clave)),
+    }
+    if clave in conservados:
+        criterio['nivel_conservado'], criterio['justificacion_conservada'] = conservados[clave]
+    return criterio
+
+
+def _mensajes(reflexion, respuestas, conservados=None):
     taller = reflexion.taller
     datos = TALLERES[taller.numero]
+    conservados = conservados or {}
     contenido = {
         'taller': {
             'numero': taller.numero,
@@ -138,12 +159,7 @@ def _mensajes(reflexion, respuestas):
             'foco': datos['foco'],
         },
         'rubrica': [
-            {
-                'criterio': clave,
-                'nombre': nombre,
-                'descripcion': descripcion,
-                'preguntas': list(preguntas_del_criterio(taller.numero, clave)),
-            }
+            _criterio_para_la_ia(taller.numero, clave, nombre, descripcion, conservados)
             for clave, nombre, descripcion in datos['criterios']
         ],
         'respuestas_del_estudiante': [
@@ -157,9 +173,15 @@ def _mensajes(reflexion, respuestas):
     ]
 
 
-def _esquema(numero):
-    """Esquema JSON de la respuesta (structured outputs, modo estricto)."""
+def _esquema(numero, evaluar=None):
+    """
+    Esquema JSON de la respuesta (structured outputs, modo estricto).
+
+    `evaluar` son los criterios que la IA debe evaluar (por defecto, todos);
+    las pistas pueden apuntar a cualquier criterio del taller.
+    """
     claves = [clave for clave, _, _ in TALLERES[numero]['criterios']]
+    evaluar = list(evaluar or claves)
     pasos = [clave for clave, _, _ in TALLERES[numero]['preguntas']]
     return {
         'type': 'object',
@@ -173,7 +195,7 @@ def _esquema(numero):
                     'additionalProperties': False,
                     'required': ['criterio', 'nivel', 'justificacion'],
                     'properties': {
-                        'criterio': {'type': 'string', 'enum': claves},
+                        'criterio': {'type': 'string', 'enum': evaluar},
                         'nivel': {'type': 'integer', 'enum': list(NIVELES)},
                         'justificacion': {'type': 'string'},
                     },
@@ -212,15 +234,18 @@ def _texto(valor, largo):
     return valor if len(valor) <= largo else valor[: largo - 1].rstrip() + '…'
 
 
-def validar_respuesta(contenido, numero):
+def validar_respuesta(contenido, numero, conservados=None):
     """
     Convierte la respuesta de la IA en el detalle que se guarda.
 
-    Exige un nivel válido para cada criterio de la rúbrica (ni más ni menos)
-    y pistas sobre criterios del taller. Cada pista queda en una pregunta de
-    su criterio, con un máximo por criterio.
+    Exige un nivel válido para cada criterio de la rúbrica que no esté en
+    `conservados` (ni más ni menos); los conservados mantienen el nivel y la
+    justificación del impulso anterior. Las pistas deben apuntar a criterios
+    del taller: cada una queda en una pregunta de su criterio, con un máximo
+    por criterio.
     """
     datos = leer_json(contenido)
+    conservados = conservados or {}
 
     taller = TALLERES[numero]
     nombres = {clave: nombre for clave, nombre, _ in taller['criterios']}
@@ -230,13 +255,17 @@ def validar_respuesta(contenido, numero):
         if not isinstance(item, dict):
             raise RespuestaInvalida('Un criterio no es un objeto.')
         clave, nivel = item.get('criterio'), item.get('nivel')
+        # Un criterio conservado que la IA evaluó igual se ignora: vale el anterior.
+        if clave in conservados:
+            continue
         if clave not in nombres or clave in evaluados:
             raise RespuestaInvalida(f'Criterio desconocido o repetido: {clave}.')
         if isinstance(nivel, bool) or nivel not in NIVELES:
             raise RespuestaInvalida(f'Nivel inválido en {clave}: {nivel}.')
         evaluados[clave] = (nivel, _texto(item.get('justificacion'), LARGO_JUSTIFICACION))
-    if set(evaluados) != set(nombres):
+    if set(evaluados) | set(conservados) != set(nombres):
         raise RespuestaInvalida('Faltan criterios por evaluar.')
+    evaluados.update(conservados)
 
     pistas = []
     por_criterio = Counter()
@@ -274,6 +303,8 @@ def validar_respuesta(contenido, numero):
             'nivel_nombre': NIVELES[evaluados[clave][0]],
             'puntos_maximos': NIVEL_MAXIMO,
             'justificacion': evaluados[clave][1],
+            # Nivel del impulso anterior: sus respuestas no cambiaron.
+            'conservado': clave in conservados,
         }
         for posicion, (clave, nombre, _) in enumerate(taller['criterios'], start=1)
     ]
@@ -289,25 +320,99 @@ def validar_respuesta(contenido, numero):
             # FloatField y no Decimal: el valor se guarda dentro de un JSON.
             'nota_sugerida': float(nota_desde_puntaje(puntaje, maximo)),
             'justificacion_nota': _texto(datos.get('justificacion_docente'), LARGO_JUSTIFICACION_DOCENTE),
+            'version_rubrica': VERSION_RUBRICA,
         },
     }
 
 
-def evaluar_taller(reflexion, respuestas):
+# ─────────────────────────────────────────────
+# Impulso anterior: conservar lo que no cambió
+# ─────────────────────────────────────────────
+
+
+def evaluacion_anterior(retroalimentacion, numero):
+    """
+    Niveles y textos del impulso anterior, o None si no sirve para conservar.
+
+    No sirve si no hay impulso anterior, si es de otra versión de la rúbrica
+    (o del formato antiguo, sin versión) o si le falta algún criterio.
+    """
+    if retroalimentacion is None:
+        return None
+    detalle = retroalimentacion.detalle_ia if isinstance(retroalimentacion.detalle_ia, dict) else {}
+    if detalle.get('version_rubrica') != VERSION_RUBRICA:
+        return None
+    claves = {clave for clave, _, _ in TALLERES[numero]['criterios']}
+    niveles = {}
+    for item in detalle.get('rubrica') or []:
+        if not isinstance(item, dict):
+            continue
+        nivel, justificacion = item.get('nivel'), item.get('justificacion')
+        if (item.get('clave') in claves and not isinstance(nivel, bool) and nivel in NIVELES
+                and isinstance(justificacion, str)):
+            niveles[item['clave']] = (nivel, justificacion)
+    if set(niveles) != claves:
+        return None
+    textos = textos_del_relato(retroalimentacion.relato, numero)
+    return {'niveles': niveles, 'textos': {clave: normalizar(texto) for clave, texto in textos.items()}}
+
+
+def preguntas_cambiadas(anterior, respuestas):
+    """Claves de las preguntas cuyo texto cambió (sin contar espacios)."""
+    return {
+        clave for clave, _, _, texto in respuestas
+        if normalizar(texto) != anterior['textos'].get(clave, '')
+    }
+
+
+def revisar_cambios(anterior, respuestas):
+    """ValidationError si ninguna respuesta cambió desde el impulso anterior."""
+    if anterior and not preguntas_cambiadas(anterior, respuestas):
+        raise ValidationError(
+            'No cambiaste ninguna respuesta desde el impulso anterior. Trabaja en las pistas y '
+            'vuelve a pedirlo: no se descontó ningún intento.'
+        )
+
+
+def criterios_conservados(anterior, respuestas, numero):
+    """{criterio: (nivel, justificación)} de los criterios sin preguntas cambiadas."""
+    if not anterior:
+        return {}
+    cambiadas = preguntas_cambiadas(anterior, respuestas)
+    conservados = {
+        clave: anterior['niveles'][clave]
+        for clave, _, _ in TALLERES[numero]['criterios']
+        if not cambiadas & set(preguntas_del_criterio(numero, clave))
+    }
+    # Sin cambios no hay nada que evaluar: se evalúa todo de nuevo.
+    if len(conservados) == len(TALLERES[numero]['criterios']):
+        return {}
+    return conservados
+
+
+def evaluar_taller(reflexion, respuestas, anterior=None):
     """
     Evalúa el taller con la IA. Devuelve `comentario_general` y `detalle_ia`.
 
+    Con `anterior` (de evaluacion_anterior), la IA evalúa solo los criterios
+    con respuestas cambiadas; los demás conservan su nivel y justificación.
     Si la respuesta no tiene el formato pedido, lo intenta una vez más.
     Lanza IANoDisponible si no se pudo, y DatosSensibles si la IA encontró
     datos personales que las reglas locales no vieron.
     """
     numero = reflexion.taller.numero
-    mensajes = _mensajes(reflexion, respuestas)
+    conservados = criterios_conservados(anterior, respuestas, numero)
+    if conservados:
+        logger.info('Se conservan %s de %s criterios sin cambios.',
+                    len(conservados), len(TALLERES[numero]['criterios']))
+    evaluar = [clave for clave, _, _ in TALLERES[numero]['criterios'] if clave not in conservados]
+    mensajes = _mensajes(reflexion, respuestas, conservados)
+    esquema = _esquema(numero, evaluar)
     textos = {clave: texto for clave, _, _, texto in respuestas}
     for _ in range(2):
-        contenido, modelo = llamar_ia(mensajes, 'impulso', _esquema(numero), settings.IA_MODELOS)
+        contenido, modelo = llamar_ia(mensajes, 'impulso', esquema, settings.IA_MODELOS)
         try:
-            resultado = validar_respuesta(contenido, numero)
+            resultado = validar_respuesta(contenido, numero, conservados)
             datos_personales = validar_datos_personales(
                 leer_json(contenido).get('datos_personales'), textos,
             )

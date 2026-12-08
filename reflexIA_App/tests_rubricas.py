@@ -17,13 +17,15 @@ from django.test import SimpleTestCase, override_settings
 
 from .cliente_ia import IANoDisponible, RespuestaInvalida, cuerpo_peticion, llamar_ia
 from .datos_sensibles import datos_sensibles_en
-from .impulsos_ia import _esquema, _mensajes, validar_respuesta
+from .impulsos_ia import _esquema, _mensajes, criterios_conservados, validar_respuesta
 from .rubricas import (
     TALLERES,
+    normalizar,
     nota_desde_puntaje,
     preguntas_del_criterio,
     puntaje_maximo,
     respuestas_del_taller,
+    textos_del_relato,
 )
 
 # Tablas de puntaje a nota de los documentos de la profesora (imágenes de
@@ -219,6 +221,87 @@ class ValidarRespuestaTests(SimpleTestCase):
         for caso, contenido in casos.items():
             with self.subTest(caso=caso), self.assertRaises(RespuestaInvalida):
                 validar_respuesta(contenido, 1)
+
+
+class ConservarNivelesTests(SimpleTestCase):
+    def anterior_taller_2(self, nivel=3):
+        """Impulso anterior del Taller 2 con todo en `nivel` y la misma respuesta en cada pregunta."""
+        textos = {clave: 'Respuesta.' for clave, _, _ in TALLERES[2]['preguntas']}
+        return {
+            'niveles': {clave: (nivel, f'Antes: {clave}.') for clave, _, _ in TALLERES[2]['criterios']},
+            'textos': textos,
+        }
+
+    def respuestas_taller_2(self, **cambios):
+        return [
+            (clave, pregunta, guia, cambios.get(clave.replace('-', '_'), 'Respuesta.'))
+            for clave, pregunta, guia in TALLERES[2]['preguntas']
+        ]
+
+    def test_normaliza_espacios_y_saltos_de_linea(self):
+        self.assertEqual(normalizar('  Hola,\n\n  mundo \t '), 'Hola, mundo')
+        self.assertEqual(normalizar(None), '')
+
+    def test_lee_los_textos_de_la_copia_del_impulso(self):
+        relato = {'descripcion': 'Hecho', 'actores': None, 'respuestas': {'guiding-4': 'Emociones'}}
+
+        textos = textos_del_relato(relato, 1)
+
+        self.assertEqual(textos['descripcion'], 'Hecho')
+        self.assertEqual(textos['actores'], '')
+        self.assertEqual(textos['guiding-4'], 'Emociones')
+        self.assertEqual(textos['guiding-6'], '')
+
+    def test_al_cambiar_las_causas_solo_se_reevaluan_sus_criterios(self):
+        # El intento 3 del Taller 2: el estudiante reescribió solo guiding-7.
+        respuestas = self.respuestas_taller_2(guiding_7='Tres evidencias concretas.')
+
+        conservados = criterios_conservados(self.anterior_taller_2(), respuestas, 2)
+
+        reevaluados = {clave for clave, _, _ in TALLERES[2]['criterios']} - set(conservados)
+        self.assertEqual(reevaluados, {'causas', 'causa_efecto', 'causas_diferencias'})
+        self.assertEqual(conservados['planificado_ocurrido'], (3, 'Antes: planificado_ocurrido.'))
+
+    def test_sin_impulso_anterior_no_conserva_nada(self):
+        self.assertEqual(criterios_conservados(None, self.respuestas_taller_2(), 2), {})
+
+    def test_validar_completa_la_rubrica_con_los_conservados(self):
+        conservados = {
+            clave: (2, f'Antes: {clave}.') for clave, _, _ in TALLERES[2]['criterios'] if clave != 'causas'
+        }
+        datos = json.loads(respuesta(2, pistas=[]))
+        # La IA evaluó causas y, aunque no debía, también secuencia: se ignora.
+        datos['criterios'] = [
+            {'criterio': 'causas', 'nivel': 4, 'justificacion': 'Ahora explica dos causas.'},
+            {'criterio': 'secuencia', 'nivel': 4, 'justificacion': 'No debía evaluarlo.'},
+        ]
+
+        detalle = validar_respuesta(json.dumps(datos), 2, conservados)['detalle_ia']
+
+        por_clave = {c['clave']: c for c in detalle['rubrica']}
+        self.assertEqual((por_clave['causas']['nivel'], por_clave['causas']['conservado']), (4, False))
+        self.assertEqual(
+            (por_clave['secuencia']['nivel'], por_clave['secuencia']['justificacion'], por_clave['secuencia']['conservado']),
+            (2, 'Antes: secuencia.', True),
+        )
+        self.assertEqual(detalle['puntaje'], 22)
+
+    def test_validar_exige_los_criterios_no_conservados(self):
+        conservados = {'secuencia': (2, 'Antes.')}
+        datos = json.loads(respuesta(2, pistas=[]))
+        datos['criterios'] = [c for c in datos['criterios'] if c['criterio'] not in ('secuencia', 'causas')]
+
+        with self.assertRaisesMessage(RespuestaInvalida, 'Faltan criterios'):
+            validar_respuesta(json.dumps(datos), 2, conservados)
+
+    def test_el_esquema_pide_solo_los_criterios_a_evaluar(self):
+        esquema = _esquema(2, ['causas', 'causa_efecto'])
+
+        criterios = esquema['properties']['criterios']['items']['properties']['criterio']['enum']
+        pistas = esquema['properties']['pistas']['items']['properties']['criterio']['enum']
+        self.assertEqual(criterios, ['causas', 'causa_efecto'])
+        # Las pistas pueden ir a cualquier criterio, también a los conservados.
+        self.assertEqual(len(pistas), 10)
 
 
 class DatosSensiblesTests(SimpleTestCase):

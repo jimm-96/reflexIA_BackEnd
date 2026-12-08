@@ -24,6 +24,12 @@ from decimal import ROUND_HALF_UP, Decimal
 NIVELES = {1: 'Inicial', 2: 'Básico', 3: 'Competente', 4: 'Destacado'}
 NIVEL_MAXIMO = 4
 
+# Versión de los criterios, la escala de niveles y el mapa de preguntas.
+# Un impulso conserva los niveles del anterior solo si es de la misma
+# versión: súbela cuando cambie alguno de los tres, y las evaluaciones
+# vuelven a empezar desde cero (docs/ia-impulso.md).
+VERSION_RUBRICA = 1
+
 # Exigencia de la escala: con el 60 % del puntaje máximo se obtiene un 4,0.
 # Es la escala de las tablas de la profesora (talleres 1 a 3).
 EXIGENCIA = Decimal('0.6')
@@ -328,6 +334,25 @@ def respuestas_del_taller(reflexion):
             texto = getattr(reflexion, clave)
         lista.append((clave, pregunta, guia, texto if isinstance(texto, str) else ''))
     return lista
+
+
+def normalizar(texto):
+    """
+    Texto para comparar versiones: sin espacios al inicio ni al final, y
+    cada grupo de espacios o saltos de línea convertido en un solo espacio.
+    """
+    return ' '.join(texto.split()) if isinstance(texto, str) else ''
+
+
+def textos_del_relato(relato, numero):
+    """{clave: texto} de las preguntas del taller en la copia guardada de un impulso."""
+    relato = relato if isinstance(relato, dict) else {}
+    extras = relato.get('respuestas') if isinstance(relato.get('respuestas'), dict) else {}
+    textos = {}
+    for clave, _, _ in TALLERES[numero]['preguntas']:
+        texto = extras.get(clave) if clave.startswith('guiding-') else relato.get(clave)
+        textos[clave] = texto if isinstance(texto, str) else ''
+    return textos
 
 
 def nota_desde_puntaje(puntaje, maximo):

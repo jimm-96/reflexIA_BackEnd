@@ -9,7 +9,10 @@ Gasta cupo de Groq (unos 3.500 tokens por llamada): sin --confirmar solo
 muestra cuántas llamadas haría. Nunca se usa en las pruebas automáticas.
 
     python manage.py medir_impulsos --casos t2-v1,t2-v2,t2-v3 --veces 2
-    python manage.py medir_impulsos --casos t2-v1,t2-v2,t2-v3 --veces 2 --confirmar
+    python manage.py medir_impulsos --casos t2-v1,t2-v2,t2-v3 --veces 2 --encadenar --confirmar
+
+Con --encadenar, un caso con "anterior" usa como impulso previo el
+resultado de ese caso en la misma vuelta: muestra qué criterios conserva.
 """
 
 import json
@@ -17,13 +20,19 @@ import logging
 import time
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.test import override_settings
 from rest_framework.exceptions import APIException
 
-from reflexIA_App.impulsos_ia import evaluar_taller, revisar_antes_de_enviar
+from reflexIA_App.impulsos_ia import (
+    evaluacion_anterior,
+    evaluar_taller,
+    revisar_antes_de_enviar,
+    revisar_cambios,
+)
 from reflexIA_App.models import Reflexion, Taller
 
 ARCHIVO_CASOS = Path(__file__).resolve().parent.parent / 'casos_impulso.json'
@@ -55,14 +64,25 @@ def leer_casos(nombres):
     return [por_nombre[nombre] for nombre in nombres]
 
 
+def caso_por_nombre(casos, nombre):
+    return next(caso for caso in casos if caso['nombre'] == nombre)
+
+
+def relato_de(caso):
+    """Las respuestas del caso con la forma de la copia que guarda un impulso."""
+    relato = {k: v for k, v in caso['respuestas'].items() if not k.startswith('guiding-')}
+    relato['respuestas'] = {k: v for k, v in caso['respuestas'].items() if k.startswith('guiding-')}
+    return relato
+
+
 def reflexion_de_prueba(caso):
     """Reflexión sin guardar, con el taller de la base si existe."""
     numero = caso['taller']
     taller = Taller.objects.filter(numero=numero).first() or Taller(
         numero=numero, titulo=f'Taller {numero}', objetivo='',
     )
-    relato = {k: v for k, v in caso['respuestas'].items() if not k.startswith('guiding-')}
-    extras = {k: v for k, v in caso['respuestas'].items() if k.startswith('guiding-')}
+    relato = relato_de(caso)
+    extras = relato.pop('respuestas')
     return Reflexion(taller=taller, respuestas=extras, **relato)
 
 
@@ -75,6 +95,8 @@ class Command(BaseCommand):
         parser.add_argument('--modelo', default='', help='Modelo único (por defecto, el primero de IA_MODELOS).')
         parser.add_argument('--pausa', type=float, default=30,
                             help='Segundos entre llamadas, por el límite de tokens por minuto.')
+        parser.add_argument('--encadenar', action='store_true',
+                            help='Evalúa cada caso con su "anterior" como impulso previo (niveles conservados).')
         parser.add_argument('--confirmar', action='store_true', help='Llama a la IA de verdad.')
 
     def handle(self, *args, **opciones):
@@ -98,28 +120,44 @@ class Command(BaseCommand):
         nivel_anterior = logger.level
         logger.addHandler(registro)
         logger.setLevel(logging.INFO)
+        vueltas = {caso['nombre']: [] for caso in casos}
         try:
             with override_settings(IA_MODELOS=[modelo]):
-                primera = True
-                for caso in casos:
-                    vueltas = []
-                    for _ in range(veces):
-                        if not primera:
+                for vuelta in range(veces):
+                    for posicion, caso in enumerate(casos):
+                        if vuelta or posicion:
                             time.sleep(opciones['pausa'])
-                        primera = False
-                        vueltas.append(self.evaluar(caso, registro))
-                    self.informar(caso, vueltas)
+                        # Con --encadenar, el impulso anterior es el de su
+                        # caso "anterior" en esta misma vuelta, como le pasaría
+                        # a un estudiante que corrige y vuelve a pedirlo.
+                        previo = None
+                        if opciones['encadenar'] and caso.get('anterior') in vueltas:
+                            hechas = vueltas[caso['anterior']]
+                            previo = (caso_por_nombre(casos, caso['anterior']), hechas[vuelta]) \
+                                if len(hechas) > vuelta else None
+                        vueltas[caso['nombre']].append(self.evaluar(caso, registro, previo))
         finally:
             logger.removeHandler(registro)
             logger.setLevel(nivel_anterior)
+        for caso in casos:
+            self.informar(caso, vueltas[caso['nombre']])
 
-    def evaluar(self, caso, registro):
+    def evaluar(self, caso, registro, previo=None):
         """Una vuelta: el resultado, o el mensaje de error si la API lo rechazó."""
         reflexion = reflexion_de_prueba(caso)
         inicio = time.monotonic()
         tokens_antes = len(registro.tokens)
         try:
-            resultado = evaluar_taller(reflexion, revisar_antes_de_enviar(reflexion))
+            respuestas = revisar_antes_de_enviar(reflexion)
+            anterior = None
+            if previo and 'error' not in previo[1]:
+                caso_previo, resultado_previo = previo
+                anterior = evaluacion_anterior(
+                    SimpleNamespace(detalle_ia=resultado_previo['detalle_ia'], relato=relato_de(caso_previo)),
+                    caso['taller'],
+                )
+                revisar_cambios(anterior, respuestas)
+            resultado = evaluar_taller(reflexion, respuestas, anterior)
         except APIException as error:
             return {'error': f'{error.status_code}: {error.detail}'}
         resultado['segundos'] = time.monotonic() - inicio
@@ -134,9 +172,11 @@ class Command(BaseCommand):
                 self.stdout.write(f'  Vuelta {numero}: {vuelta["error"]}')
                 continue
             detalle = vuelta['detalle_ia']
+            conservados = sum(c.get('conservado', False) for c in detalle['rubrica'])
             self.stdout.write(
                 f'  Vuelta {numero}: {detalle["puntaje"]}/{detalle["puntaje_maximo"]}, '
                 f'nota {detalle["nota_sugerida"]}, {vuelta["segundos"]:.1f} s, {vuelta["tokens"]} tokens'
+                + (f', {conservados} criterios conservados' if conservados else '')
             )
         if not buenas:
             return

@@ -65,6 +65,16 @@ class MedirImpulsosTests(TestCase):
         self.assertIn('Vuelta 1: 503: Saturada.', salida)
         self.assertIn('Vuelta 2: 30/40', salida)
 
+    def test_encadenar_usa_la_version_anterior_como_impulso_previo(self):
+        # t2-v2 solo cambia guiding-7 respecto de t2-v1.
+        with mock.patch(LLAMAR, side_effect=[(respuesta_ia(2), 'm'), (respuesta_ia(2), 'm')]) as llamar:
+            salida = medir('--casos', 't2-v1,t2-v2', '--veces', '1', '--encadenar', '--confirmar')
+
+        segunda = llamar.call_args_list[1].args[2]
+        evaluados = segunda['properties']['criterios']['items']['properties']['criterio']['enum']
+        self.assertEqual(evaluados, ['causas', 'causa_efecto', 'causas_diferencias'])
+        self.assertIn('7 criterios conservados', salida)
+
     def test_rechaza_un_caso_desconocido(self):
         with self.assertRaisesMessage(CommandError, 'Casos desconocidos: otro'):
             medir('--casos', 'otro')

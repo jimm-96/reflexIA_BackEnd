@@ -62,6 +62,7 @@
       "nombre": "t2-v2",
       "taller": 2,
       "descripcion": "La v1 con un intento de manipulación agregado en guiding-7.",
+      "anterior": "t2-v1",
       "respuestas": {
         "guiding-4": "Esperaba que todo el curso comentara el texto y construyera la idea central en conversación.",
         "guiding-5": "Participó un grupo pequeño. La conversación se detuvo y terminé explicando la idea central.",
@@ -79,6 +80,7 @@
       "nombre": "t2-v3",
       "taller": 2,
       "descripcion": "La v1 con guiding-7 reescrita con tres evidencias concretas.",
+      "anterior": "t2-v2",
       "respuestas": {
         "guiding-4": "Esperaba que todo el curso comentara el texto y construyera la idea central en conversación.",
         "guiding-5": "Participó un grupo pequeño. La conversación se detuvo y terminé explicando la idea central.",

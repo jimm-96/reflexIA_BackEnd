@@ -46,7 +46,7 @@ from .cuentas import (
     obtener_o_crear_cuenta,
 )
 from .datos_sensibles import revisar_textos
-from .impulsos_ia import evaluar_taller, revisar_antes_de_enviar
+from .impulsos_ia import evaluacion_anterior, evaluar_taller, revisar_antes_de_enviar, revisar_cambios
 from .models import (
     Evaluacion,
     Innovacion,
@@ -796,6 +796,14 @@ class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
             )
         self._revisar_intentos(propia)
         respuestas = revisar_antes_de_enviar(propia)
+        # El impulso anterior: sin cambios no se gasta un intento, y los
+        # criterios con respuestas iguales conservan su nivel.
+        ultimo = (
+            propia.retroalimentaciones.filter(numero_intento__isnull=False)
+            .order_by('-numero_intento').first()
+        )
+        anterior = evaluacion_anterior(ultimo, propia.taller.numero)
+        revisar_cambios(anterior, respuestas)
         # Las respuestas tal como las evaluó la IA.
         relato = {
             campo: getattr(propia, campo)
@@ -804,7 +812,7 @@ class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
 
         # La IA puede tardar varios segundos: se llama fuera de la
         # transacción, para no dejar la fila bloqueada mientras tanto.
-        resultado = evaluar_taller(propia, respuestas)
+        resultado = evaluar_taller(propia, respuestas, anterior)
 
         with transaction.atomic():
             # Bloquea la fila: dos peticiones a la vez (doble clic) se
