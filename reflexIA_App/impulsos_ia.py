@@ -283,7 +283,14 @@ def _llamar(mensajes, numero):
             logger.warning('La IA (%s) no respondió: %s', modelo, error)
             continue
 
-        logger.info('La IA (%s) respondió en %.1f s', modelo, time.monotonic() - inicio)
+        # Tokens usados: el plan gratuito limita los tokens por minuto y por día.
+        uso = datos.get('usage') if isinstance(datos, dict) else None
+        uso = uso if isinstance(uso, dict) else {}
+        logger.info(
+            'La IA (%s) respondió en %.1f s: %s tokens (%s de entrada, %s de salida)',
+            modelo, time.monotonic() - inicio,
+            uso.get('total_tokens'), uso.get('prompt_tokens'), uso.get('completion_tokens'),
+        )
         try:
             return datos['choices'][0]['message']['content'], modelo
         except (KeyError, IndexError, TypeError) as error:
