@@ -48,7 +48,8 @@ reflexIA_BackEnd/
 │   ├── cliente_ia.py     # Llamada al proveedor de IA (Groq)
 │   ├── datos_sensibles.py # Detección de datos sensibles: reglas locales y revisión con IA
 │   ├── impulsos_ia.py    # El Impulso: evaluación con IA según la rúbrica
-│   ├── rubricas.py       # Rúbricas de los talleres y escala de notas
+│   ├── rubricas.py       # Rúbricas de los talleres, preguntas de cada criterio y escala de notas
+│   ├── management/       # Comando medir_impulsos (mide la IA con casos fijos) y sus casos
 │   ├── templates/correos/ # Textos de los correos (texto plano y HTML)
 │   ├── exceptions.py     # Formato uniforme de las respuestas de error
 │   ├── urls.py           # Router de DRF con los recursos y rutas de autenticación
@@ -62,6 +63,7 @@ reflexIA_BackEnd/
 │   ├── tests_datos_iniciales.py # Pruebas de los fixtures
 │   ├── tests_impulsos.py # Pruebas de El Impulso y la protección de intentos
 │   ├── tests_rubricas.py # Pruebas de la escala de notas, las rúbricas y la llamada a la IA
+│   ├── tests_medicion.py # Pruebas del comando medir_impulsos (IA simulada)
 │   ├── tests_datos_sensibles.py # Pruebas de la detección de datos sensibles
 │   ├── tests_respuestas.py # Pruebas de las respuestas de los formularios (B-10)
 │   └── fixtures/         # Datos iniciales: talleres, preguntas e innovaciones
@@ -187,7 +189,7 @@ Las **preguntas reales** de la profesora tampoco van en el repositorio, que es p
 python manage.py test
 ```
 
-Catálogo de las 334 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+Catálogo de las 359 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
 
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
@@ -473,7 +475,7 @@ El análisis de un incidente crítico que cada estudiante escribe en un taller (
 * **Validaciones:** `estudiante` es el id de un usuario autorizado con rol `student`; `taller` es el id de un taller existente; un estudiante tiene una sola reflexión por taller. Si no se cumple, la API responde `400 Bad Request` con el motivo.
 * **Reglas del estudiante:** la reflexión nace como `draft`, solo puede pasar a `submitted`, no puede cambiar de taller ni eliminarse. Guardar un borrador nunca descuenta intentos.
 
-**El Impulso (`POST /api/reflexiones/<id>/pedir-impulso/`).** La IA evalúa las respuestas guardadas del taller con la rúbrica de la profesora: un nivel del 1 al 4 por criterio y pistas para el estudiante. El servidor calcula la nota sugerida (escala del 60 %), guarda el impulso con una copia de las respuestas y descuenta un intento. Hay que guardar el borrador antes de pedirlo. Detalles y formato completo en [docs/ia-impulso.md](./docs/ia-impulso.md).
+**El Impulso (`POST /api/reflexiones/<id>/pedir-impulso/`).** La IA evalúa las respuestas guardadas del taller con la rúbrica de la profesora: un nivel del 1 al 4 por criterio y pistas para el estudiante. El servidor calcula la nota sugerida (escala del 60 %), guarda el impulso con una copia de las respuestas y descuenta un intento. Desde el segundo impulso, solo se reevalúan los criterios cuyas respuestas cambiaron, y si no cambió ninguna responde `400` sin descontar. Hay que guardar el borrador antes de pedirlo. Detalles y formato completo en [docs/ia-impulso.md](./docs/ia-impulso.md).
 
 ```json
 {"confirmo_anonimizacion": true}
