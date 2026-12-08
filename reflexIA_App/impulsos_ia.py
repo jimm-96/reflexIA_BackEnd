@@ -18,6 +18,7 @@ La llamada al proveedor está en cliente_ia.py. Detalles en docs/ia-impulso.md.
 
 import json
 import logging
+import re
 from collections import Counter
 
 from django.conf import settings
@@ -138,6 +139,7 @@ Tu tarea:
 
 Reglas:
 - Nunca redactes, completes ni corrijas el texto del estudiante, ni copies fragmentos de él en las pistas.
+- No escribas las claves de las preguntas (como "guiding-4"): si nombras una pregunta, usa su título.
 - En las pistas y el comentario general nunca menciones niveles, puntajes ni notas.
 - La regla de la etapa vale para todo lo que escribes, también la justificación docente y el comentario general: en los talleres 1 y 2 no menciones teoría, autores ni la relación entre teoría y práctica.
 - Escribe en español de Chile y tutea al estudiante. No incluyas nombres ni datos personales.
@@ -239,6 +241,25 @@ def _esquema(numero, evaluar=None):
 # ─────────────────────────────────────────────
 
 
+def _sin_claves(valor, titulos):
+    """
+    Cambia las claves de las preguntas ("guiding-4") por su título, por si la
+    IA las escribe: el estudiante no conoce esas claves.
+    """
+    if not isinstance(valor, str):
+        return valor
+
+    def titulo(m):
+        clave = f'guiding-{m.group(2)}'
+        if clave not in titulos:
+            return m.group(0)
+        if m.group(1) and m.group(3):
+            return f'(en "{titulos[clave]}")'
+        return f'{m.group(1) or ""}"{titulos[clave]}"{m.group(3) or ""}'
+
+    return re.sub(r'(\()?\bguiding-(\d{1,2})\b(\))?', titulo, valor)
+
+
 def _texto(valor, largo):
     """Texto limpio y cortado al largo máximo; RespuestaInvalida si está vacío."""
     if not isinstance(valor, str) or not valor.strip():
@@ -262,6 +283,7 @@ def validar_respuesta(contenido, numero, conservados=None):
 
     taller = TALLERES[numero]
     nombres = {clave: nombre for clave, nombre, _ in taller['criterios']}
+    titulos = {clave: pregunta for clave, pregunta, _ in taller['preguntas']}
 
     evaluados = {}
     for item in datos.get('criterios') or []:
@@ -275,7 +297,7 @@ def validar_respuesta(contenido, numero, conservados=None):
             raise RespuestaInvalida(f'Criterio desconocido o repetido: {clave}.')
         if isinstance(nivel, bool) or nivel not in NIVELES:
             raise RespuestaInvalida(f'Nivel inválido en {clave}: {nivel}.')
-        evaluados[clave] = (nivel, _texto(item.get('justificacion'), LARGO_JUSTIFICACION))
+        evaluados[clave] = (nivel, _texto(_sin_claves(item.get('justificacion'), titulos), LARGO_JUSTIFICACION))
     if set(evaluados) | set(conservados) != set(nombres):
         raise RespuestaInvalida('Faltan criterios por evaluar.')
     evaluados.update(conservados)
@@ -287,7 +309,7 @@ def validar_respuesta(contenido, numero, conservados=None):
         if not isinstance(item, dict) or item.get('criterio') not in nombres:
             raise RespuestaInvalida('Una pista no tiene un criterio válido.')
         criterio = item['criterio']
-        mensaje = _texto(item.get('mensaje'), LARGO_PISTA)
+        mensaje = _texto(_sin_claves(item.get('mensaje'), titulos), LARGO_PISTA)
         if len(pistas) == MAXIMO_PISTAS or por_criterio[criterio] == MAXIMO_PISTAS_POR_CRITERIO:
             continue
         # Una pista en una pregunta que no evalúa su criterio se mueve a la
@@ -324,7 +346,7 @@ def validar_respuesta(contenido, numero, conservados=None):
     puntaje = sum(criterio['nivel'] for criterio in rubrica)
     maximo = puntaje_maximo(numero)
     return {
-        'comentario_general': _texto(datos.get('comentario_general'), LARGO_COMENTARIO),
+        'comentario_general': _texto(_sin_claves(datos.get('comentario_general'), titulos), LARGO_COMENTARIO),
         'detalle_ia': {
             'pistas': pistas,
             'rubrica': rubrica,
@@ -332,7 +354,7 @@ def validar_respuesta(contenido, numero, conservados=None):
             'puntaje_maximo': maximo,
             # FloatField y no Decimal: el valor se guarda dentro de un JSON.
             'nota_sugerida': float(nota_desde_puntaje(puntaje, maximo)),
-            'justificacion_nota': _texto(datos.get('justificacion_docente'), LARGO_JUSTIFICACION_DOCENTE),
+            'justificacion_nota': _texto(_sin_claves(datos.get('justificacion_docente'), titulos), LARGO_JUSTIFICACION_DOCENTE),
             'version_rubrica': VERSION_RUBRICA,
         },
     }

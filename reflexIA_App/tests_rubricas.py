@@ -183,6 +183,26 @@ class ValidarRespuestaTests(SimpleTestCase):
         ])
         self.assertIn('Se movieron 2 pistas', registro.output[0])
 
+    def test_cambia_las_claves_de_las_preguntas_por_su_titulo(self):
+        # Como en la medición del 08-12-2026: la IA escribió las claves técnicas.
+        pistas = [{
+            'paso': 'guiding-7', 'criterio': 'causas_diferencias',
+            'mensaje': 'Revisa lo que planificaste (guiding-4) y lo que ocurrió en guiding-5.',
+        }]
+
+        resultado = validar_respuesta(
+            respuesta(2, pistas=pistas, comentario_general='Profundiza en guiding-99 y guiding-7.'), 2,
+        )
+
+        self.assertEqual(
+            resultado['detalle_ia']['pistas'][0]['mensaje'],
+            'Revisa lo que planificaste (en "¿Qué planifiqué?") y lo que ocurrió en "¿Qué ocurrió realmente?".',
+        )
+        # Una clave que no es del taller queda igual.
+        self.assertEqual(
+            resultado['comentario_general'], 'Profundiza en guiding-99 y "Nivel analítico: causas".',
+        )
+
     def test_deja_como_maximo_dos_pistas_por_criterio(self):
         pistas = [
             {'paso': 'guiding-7', 'criterio': 'causa_efecto', 'mensaje': f'Pregunta {n}'} for n in range(5)
