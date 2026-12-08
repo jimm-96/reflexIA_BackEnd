@@ -43,14 +43,27 @@ CSRF_TRUSTED_ORIGINS = config(
     'DJANGO_CSRF_TRUSTED_ORIGINS', default='', cast=Csv()
 )
 
-# Servicio externo de generación pedagógica (HU-02).
-OPENROUTER_API_KEY = config('OPENROUTER_API_KEY', default='')
-OPENROUTER_MODEL = config(
-    'OPENROUTER_MODEL',
-    default='openai/gpt-4o-mini',
+# IA de "El Impulso" (reflexIA_App/impulsos_ia.py, docs/ia-impulso.md).
+# Sirve cualquier proveedor con la API de chat de OpenAI; por defecto, el
+# plan gratuito de Groq. La clave va solo en Render y en el .env local.
+IA_API_KEY = config('IA_API_KEY', default='')
+IA_API_URL = config('IA_API_URL', default='https://api.groq.com/openai/v1/chat/completions')
+# Modelos en orden: si uno está saturado o falla, se prueba el siguiente.
+# Cada uno tiene su propio cupo diario en Groq (docs/ia-impulso.md).
+IA_MODELOS = config(
+    'IA_MODELOS',
+    default='openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b',
+    cast=Csv(),
 )
-OPENROUTER_TIMEOUT = config('OPENROUTER_TIMEOUT', default=7, cast=int)
-OPENROUTER_APP_URL = config('OPENROUTER_APP_URL', default='')
+# Segundos de espera por modelo (en la prueba real respondieron en 2 a 6 s).
+# Con tres modelos y un reintento, el peor caso (90 s) queda bajo el plazo
+# de 120 s de gunicorn en Render.
+IA_TIMEOUT = config('IA_TIMEOUT', default=15, cast=int)
+# json_schema (respuesta validada por el proveedor) o json_object, para
+# proveedores que no aceptan esquemas.
+IA_FORMATO_RESPUESTA = config('IA_FORMATO_RESPUESTA', default='json_schema')
+# low, medium o high en modelos que razonan (gpt-oss). Vacío para no enviarlo.
+IA_ESFUERZO_RAZONAMIENTO = config('IA_ESFUERZO_RAZONAMIENTO', default='low')
 
 # Render atiende HTTPS y reenvía a Django por HTTP: este encabezado indica
 # el protocolo original.
@@ -296,11 +309,14 @@ REST_FRAMEWORK = {
     # {"error": "<código>", "mensaje": "<texto>", "campos": {...}}
     # (reflexIA_App/exceptions.py).
     'EXCEPTION_HANDLER': 'reflexIA_App.exceptions.manejar_errores',
-    # Límites de POST /api/auth/recuperar/ (views.py): cada pedido puede
-    # enviar un correo, y Brevo gratis permite 300 al día.
+    # Límites por tiempo (views.py). POST /api/auth/recuperar/: cada pedido
+    # puede enviar un correo, y Brevo gratis permite 300 al día.
     'DEFAULT_THROTTLE_RATES': {
         'recuperar_ip': '10/hour',
         'recuperar_correo': '3/hour',
+        # POST /api/reflexiones/<id>/pedir-impulso/: cada pedido llama a la
+        # IA, y su plan gratuito tiene un cupo diario.
+        'impulsos': '10/hour',
     },
 }
 

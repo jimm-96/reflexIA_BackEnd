@@ -1,107 +1,87 @@
 """
-Pruebas de "El Impulso" (tarea B-I2): POST /api/reflexiones/<id>/impulsos/.
+Pruebas de "El Impulso": POST /api/reflexiones/<id>/pedir-impulso/.
 
-Revisan el descuento de intentos, el límite del taller, quién puede pedirlo
-y qué datos recibe el estudiante.
+Revisan que la IA evalúe con la rúbrica, que el servidor calcule la nota,
+el descuento de intentos y su límite, lo que se revisa antes de llamar a la
+IA, quién puede pedirlo y qué datos recibe el estudiante.
+
+La IA se simula: ninguna prueba llama a un proveedor real.
 """
 
+import json
 from unittest import mock
 
+from django.core.cache import cache
+
+from .impulsos_ia import IANoDisponible
 from .models import Reflexion, Retroalimentacion, Taller
+from .rubricas import TALLERES
 from .tests_permisos import PermisosTestCase
+from .views import LimiteImpulsosPorEstudiante
+
+TEXTO = 'Durante la clase, el curso no participó en la actividad grupal que había planificado.'
+# Respuestas completas del Taller 1 (sin contexto: su ficha no lo pide).
+RESPUESTAS_TALLER_1 = {'guiding-4': TEXTO, 'guiding-5': TEXTO, 'guiding-6': TEXTO}
+# Niveles de los 6 criterios del Taller 1: 15 de 24 puntos, nota 4,2.
+NIVELES_TALLER_1 = (4, 3, 3, 2, 2, 1)
 
 
-class GeneracionImpulsoTests(PermisosTestCase):
-    def setUp(self):
-        super().setUp()
-        texto = 'Durante la clase, el docente pidió a los estudiantes describir la actividad antes de comenzar.'
-        self.reflexion = Reflexion.objects.create(
-            estudiante=self.estudiante,
-            taller=self.taller,
-            contexto=texto,
-            descripcion=texto,
-            actores=texto,
-            relevancia=texto,
-        )
-        self.endpoint = f'/api/reflexiones/{self.reflexion.pk}/generar-impulso/'
-
-    def test_requiere_confirmacion_de_anonimizacion(self):
-        response = self.cliente(self.estudiante).post(
-            self.endpoint, {'confirmo_anonimizacion': False}, format='json'
-        )
-        self.assertEqual(response.status_code, 400)
-        self.assertIn('confirmo_anonimizacion', response.data['campos'])
-
-    @mock.patch('reflexIA_App.views.generar_impulso')
-    def test_devuelve_pistas_generadas_sin_descontar_intentos(self, generar):
-        generar.return_value = {
-            'comentario_general': 'Revisa cómo se relacionan las experiencias.',
-            'pistas': [
-                {'id': 'contexto-1', 'paso': 'contexto', 'mensaje': '¿Qué antecedentes tenía el grupo?'}
-            ],
-        }
-
-        response = self.cliente(self.estudiante).post(
-            self.endpoint, {'confirmo_anonimizacion': True}, format='json'
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data['pistas'][0]['paso'], 'contexto')
-        self.reflexion.refresh_from_db()
-        self.assertEqual(self.reflexion.intentos_usados, 0)
-
-    def test_rechaza_relato_corto_sin_llamar_a_la_ia(self):
-        self.reflexion.contexto = 'Corto'
-        self.reflexion.save()
-        with mock.patch('reflexIA_App.views.generar_impulso') as generar:
-            response = self.cliente(self.estudiante).post(
-                self.endpoint, {'confirmo_anonimizacion': True}, format='json'
-            )
-        self.assertEqual(response.status_code, 400)
-        generar.assert_not_called()
+def respuesta_ia(numero=1, niveles=None, **cambios):
+    """JSON como el que devuelve la IA para el taller `numero`."""
+    criterios = TALLERES[numero]['criterios']
+    niveles = niveles or [3] * len(criterios)
+    datos = {
+        'criterios': [
+            {'criterio': clave, 'nivel': nivel, 'justificacion': f'Justificación de {clave}.'}
+            for (clave, _, _), nivel in zip(criterios, niveles)
+        ],
+        'pistas': [{
+            'paso': TALLERES[numero]['preguntas'][0][0],
+            'criterio': criterios[0][0],
+            'mensaje': '¿Qué otros detalles del entorno ayudarían a comprender la situación?',
+        }],
+        'comentario_general': 'Tu relato es claro; profundiza en las emociones.',
+        'justificacion_docente': 'Buena descripción, análisis emocional incipiente.',
+    }
+    datos.update(cambios)
+    return json.dumps(datos, ensure_ascii=False)
 
 
 class ImpulsoTestCase(PermisosTestCase):
     def setUp(self):
         super().setUp()
+        # El límite por tiempo se cuenta en la caché: cada prueba parte de cero.
+        cache.clear()
         self.reflexion = Reflexion.objects.create(
             estudiante=self.estudiante,
             taller=self.taller,
-            contexto='Aula',
-            descripcion='Hecho',
-            actores='Actores',
-            relevancia='Relevancia',
+            descripcion=TEXTO,
+            actores=TEXTO,
+            relevancia=TEXTO,
+            respuestas=dict(RESPUESTAS_TALLER_1),
         )
-        self.endpoint = f'/api/reflexiones/{self.reflexion.pk}/impulsos/'
+        self.endpoint = f'/api/reflexiones/{self.reflexion.pk}/pedir-impulso/'
 
-    def impulso(self, **cambios):
-        datos = {
-            'propuesta_ia': 'Buen punto de partida.',
-            'detalle_ia': {
-                'pistas': [{'id': 'p1', 'paso': 'contexto', 'mensaje': '¿Qué sabían antes?'}],
-                'nota_sugerida': 5.2,
-                'justificacion_nota': 'Falta fundamento.',
-                'rubrica': [{
-                    'paso': 'contexto', 'clave': 'previos', 'etiqueta': 'Conocimientos previos',
-                    'cumplido': False, 'puntos': 0, 'puntos_maximos': 2,
-                }],
-            },
-        }
-        datos.update(cambios)
-        return datos
-
-    def pedir(self, usuario=None, **cambios):
+    def pedir(self, usuario=None, respuesta=None, datos=None):
+        """Pide un impulso con la IA simulada. Devuelve (response, simulación)."""
         cliente = self.cliente(usuario or self.estudiante)
-        return cliente.post(self.endpoint, self.impulso(**cambios), format='json')
+        contenido = respuesta or respuesta_ia(niveles=NIVELES_TALLER_1)
+        with mock.patch(
+            'reflexIA_App.impulsos_ia._llamar', return_value=(contenido, 'modelo-de-prueba'),
+        ) as llamar:
+            response = cliente.post(
+                self.endpoint, datos or {'confirmo_anonimizacion': True}, format='json',
+            )
+        return response, llamar
 
     def intentos_usados(self):
         self.reflexion.refresh_from_db()
         return self.reflexion.intentos_usados
 
 
-class ImpulsoDescuentoTests(ImpulsoTestCase):
-    def test_pedir_un_impulso_lo_guarda_y_descuenta_un_intento(self):
-        response = self.pedir()
+class PedirImpulsoTests(ImpulsoTestCase):
+    def test_guarda_el_impulso_y_descuenta_un_intento(self):
+        response, _ = self.pedir()
 
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data['intentos_usados'], 1)
@@ -110,17 +90,133 @@ class ImpulsoDescuentoTests(ImpulsoTestCase):
         guardada = Retroalimentacion.objects.get(reflexion=self.reflexion)
         self.assertEqual(guardada.estado, 'pending')
         self.assertEqual(guardada.numero_intento, 1)
-        self.assertEqual(guardada.detalle_ia['nota_sugerida'], 5.2)
+        self.assertEqual(guardada.propuesta_ia, 'Tu relato es claro; profundiza en las emociones.')
 
-    def test_guarda_una_copia_del_relato(self):
+    def test_el_servidor_calcula_la_nota_con_la_rubrica(self):
         self.pedir()
-        self.reflexion.contexto = 'Texto cambiado después'
+
+        detalle = Retroalimentacion.objects.get().detalle_ia
+        self.assertEqual(detalle['puntaje'], 15)
+        self.assertEqual(detalle['puntaje_maximo'], 24)
+        self.assertEqual(detalle['nota_sugerida'], 4.2)
+        self.assertEqual(detalle['modelo'], 'modelo-de-prueba')
+        self.assertEqual(detalle['justificacion_nota'], 'Buena descripción, análisis emocional incipiente.')
+        primero = detalle['rubrica'][0]
+        self.assertEqual(
+            primero,
+            {
+                'numero': 1, 'clave': 'descripcion', 'etiqueta': 'Descripción del hecho',
+                'nivel': 4, 'nivel_nombre': 'Destacado', 'puntos_maximos': 4,
+                'justificacion': 'Justificación de descripcion.',
+            },
+        )
+        self.assertEqual([c['nivel'] for c in detalle['rubrica']], list(NIVELES_TALLER_1))
+
+    def test_las_pistas_indican_la_pregunta_y_el_criterio(self):
+        self.pedir()
+
+        pista = Retroalimentacion.objects.get().detalle_ia['pistas'][0]
+        self.assertEqual(pista['id'], 'descripcion-1')
+        self.assertEqual(pista['paso'], 'descripcion')
+        self.assertEqual(pista['criterio'], 'descripcion')
+
+    def test_el_taller_1_no_necesita_contexto(self):
+        # Su ficha no pide contexto: antes, el impulso se rechazaba por eso.
+        self.assertEqual(self.reflexion.contexto, '')
+
+        response, _ = self.pedir()
+
+        self.assertEqual(response.status_code, 201, response.data)
+
+    def test_guarda_una_copia_de_las_respuestas(self):
+        self.pedir()
+        self.reflexion.descripcion = 'Texto cambiado después'
+        self.reflexion.respuestas = {'guiding-4': 'Otra versión'}
         self.reflexion.save()
 
-        guardada = Retroalimentacion.objects.get(reflexion=self.reflexion)
+        relato = Retroalimentacion.objects.get().relato
+        self.assertEqual(relato['descripcion'], TEXTO)
+        self.assertEqual(relato['respuestas'], RESPUESTAS_TALLER_1)
 
-        self.assertEqual(guardada.relato['contexto'], 'Aula')
-        self.assertEqual(guardada.relato['relevancia'], 'Relevancia')
+    def test_evalua_un_taller_que_responde_en_respuestas(self):
+        taller = Taller.objects.create(
+            numero=2, titulo='Análisis', objetivo='Analizar el incidente', actividad='a', producto='p',
+        )
+        claves = [clave for clave, _, _ in TALLERES[2]['preguntas']]
+        reflexion = Reflexion.objects.create(
+            estudiante=self.estudiante, taller=taller, respuestas={clave: TEXTO for clave in claves},
+        )
+        self.endpoint = f'/api/reflexiones/{reflexion.pk}/pedir-impulso/'
+
+        response, llamar = self.pedir(respuesta=respuesta_ia(2, niveles=[4] * 10))
+
+        self.assertEqual(response.status_code, 201, response.data)
+        detalle = Retroalimentacion.objects.get(reflexion=reflexion).detalle_ia
+        self.assertEqual(len(detalle['rubrica']), 10)
+        self.assertEqual(detalle['nota_sugerida'], 7.0)
+        # La IA recibe las preguntas del taller con las respuestas.
+        mensajes, numero = llamar.call_args.args
+        self.assertEqual(numero, 2)
+        contenido = json.loads(mensajes[1]['content'])
+        self.assertEqual(contenido['taller']['objetivo'], 'Analizar el incidente')
+        self.assertEqual(len(contenido['rubrica']), 10)
+        self.assertEqual(contenido['respuestas_del_estudiante'][0]['pregunta'], '¿Qué planifiqué?')
+        self.assertEqual(contenido['respuestas_del_estudiante'][0]['respuesta'], TEXTO)
+
+    def test_las_rutas_antiguas_ya_no_existen(self):
+        cliente = self.cliente(self.estudiante)
+        for ruta in ('generar-impulso', 'impulsos'):
+            with self.subTest(ruta=ruta):
+                response = cliente.post(
+                    f'/api/reflexiones/{self.reflexion.pk}/{ruta}/', {}, format='json',
+                )
+                self.assertEqual(response.status_code, 404)
+
+
+class AntesDeLlamarALaIATests(ImpulsoTestCase):
+    """Lo que se rechaza sin gastar una llamada a la IA ni un intento."""
+
+    def assertRechazado(self, response, llamar, status=400):
+        self.assertEqual(response.status_code, status, response.data)
+        llamar.assert_not_called()
+        self.assertEqual(self.intentos_usados(), 0)
+        self.assertFalse(Retroalimentacion.objects.exists())
+
+    def test_requiere_confirmar_la_anonimizacion(self):
+        response, llamar = self.pedir(datos={'confirmo_anonimizacion': False})
+
+        self.assertRechazado(response, llamar)
+        self.assertIn('confirmo_anonimizacion', response.data['campos'])
+
+    def test_rechaza_respuestas_cortas_y_dice_cuales(self):
+        self.reflexion.respuestas = {**RESPUESTAS_TALLER_1, 'guiding-5': 'Corto'}
+        self.reflexion.save()
+
+        response, llamar = self.pedir()
+
+        self.assertRechazado(response, llamar)
+        self.assertIn('"¿Qué querían los estudiantes?"', response.data['mensaje'])
+        self.assertNotIn('¿Qué ocurrió?', response.data['mensaje'])
+
+    def test_rechaza_respuestas_demasiado_largas(self):
+        self.reflexion.descripcion = 'a' * 15000
+        self.reflexion.save()
+
+        response, llamar = self.pedir()
+
+        self.assertRechazado(response, llamar)
+        self.assertIn('la IA revisa hasta 15000', response.data['mensaje'])
+
+    def test_rechaza_datos_sensibles(self):
+        self.reflexion.actores = TEXTO + ' Participó el estudiante Juan Pérez.'
+        self.reflexion.save()
+
+        response, llamar = self.pedir()
+
+        self.assertRechazado(response, llamar)
+        self.assertEqual(response.data['error'], 'datos_sensibles')
+        self.assertIn('"¿Quiénes participaron?"', response.data['mensaje'])
+        self.assertIn('el nombre de un estudiante', response.data['mensaje'])
 
     def test_rechaza_pedir_mas_impulsos_que_el_limite_del_taller(self):
         self.taller.intentos_maximos = 2
@@ -128,52 +224,91 @@ class ImpulsoDescuentoTests(ImpulsoTestCase):
         self.pedir()
         self.pedir()
 
-        response = self.pedir()
+        response, llamar = self.pedir()
 
         self.assertEqual(response.status_code, 400)
         self.assertIn('Ya usaste los 2 intentos', response.data['mensaje'])
+        llamar.assert_not_called()
         self.assertEqual(self.intentos_usados(), 2)
         self.assertEqual(Retroalimentacion.objects.count(), 2)
 
-    def test_guardar_un_borrador_nunca_descuenta_intentos(self):
-        cliente = self.cliente(self.estudiante)
 
-        response = cliente.patch(
-            f'/api/reflexiones/{self.reflexion.pk}/', {'contexto': 'Otro'}, format='json',
-        )
+class IANoDisponibleTests(ImpulsoTestCase):
+    def test_si_la_ia_no_responde_no_descuenta(self):
+        with mock.patch(
+            'reflexIA_App.impulsos_ia._llamar',
+            side_effect=IANoDisponible('La IA está recibiendo muchas solicitudes.'),
+        ):
+            response = self.cliente(self.estudiante).post(
+                self.endpoint, {'confirmo_anonimizacion': True}, format='json',
+            )
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.data['error'], 'ia_no_disponible')
         self.assertEqual(self.intentos_usados(), 0)
         self.assertFalse(Retroalimentacion.objects.exists())
 
-    def test_un_impulso_mal_formado_no_descuenta(self):
-        casos = (
-            {'propuesta_ia': ''},
-            {'detalle_ia': {}},
-            {'detalle_ia': {'pistas': [{'id': 'p1', 'paso': 'otro', 'mensaje': 'x'}]}},
-            {'detalle_ia': {'pistas': [], 'nota_sugerida': 8}},
-        )
-        for cambios in casos:
-            with self.subTest(cambios=cambios):
-                self.assertEqual(self.pedir(**cambios).status_code, 400)
+    def test_reintenta_una_vez_si_la_respuesta_no_sirve(self):
+        valida = (respuesta_ia(niveles=NIVELES_TALLER_1), 'modelo-de-prueba')
+        with mock.patch(
+            'reflexIA_App.impulsos_ia._llamar', side_effect=[('esto no es JSON', 'm'), valida],
+        ) as llamar, self.assertLogs('reflexIA_App.impulsos_ia', 'WARNING'):
+            response = self.cliente(self.estudiante).post(
+                self.endpoint, {'confirmo_anonimizacion': True}, format='json',
+            )
 
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(llamar.call_count, 2)
+        self.assertEqual(self.intentos_usados(), 1)
+
+    def test_dos_respuestas_que_no_sirven_no_descuentan(self):
+        # Le falta un criterio: no se puede calcular la nota.
+        incompleta = respuesta_ia(niveles=NIVELES_TALLER_1)
+        datos = json.loads(incompleta)
+        datos['criterios'].pop()
+
+        with self.assertLogs('reflexIA_App.impulsos_ia', 'WARNING') as registro:
+            response, llamar = self.pedir(respuesta=json.dumps(datos))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('Faltan criterios por evaluar', registro.output[0])
+        self.assertIn('formato inesperado', response.data['mensaje'])
+        self.assertEqual(llamar.call_count, 2)
         self.assertEqual(self.intentos_usados(), 0)
+
+
+class LimitePorTiempoTests(ImpulsoTestCase):
+    def test_limita_los_pedidos_seguidos(self):
+        with mock.patch.object(LimiteImpulsosPorEstudiante, 'THROTTLE_RATES', {'impulsos': '2/hour'}):
+            # También cuentan los pedidos rechazados.
+            for _ in range(2):
+                self.pedir(datos={'confirmo_anonimizacion': False})
+            response, llamar = self.pedir()
+
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.data['error'], 'demasiadas_peticiones')
+        self.assertIn('Pediste demasiados impulsos seguidos', response.data['mensaje'])
+        llamar.assert_not_called()
 
 
 class ImpulsoPermisosTests(ImpulsoTestCase):
     def test_otro_estudiante_recibe_404(self):
-        self.assertEqual(self.pedir(self.otro_estudiante).status_code, 404)
-        self.assertEqual(self.intentos_usados(), 0)
+        response, llamar = self.pedir(self.otro_estudiante)
+
+        self.assertEqual(response.status_code, 404)
+        llamar.assert_not_called()
 
     def test_profesor_y_administrador_no_piden_impulsos(self):
         for usuario in (self.profesor, self.administrador):
             with self.subTest(rol=usuario.rol):
-                self.assertEqual(self.pedir(usuario).status_code, 403)
+                response, llamar = self.pedir(usuario)
+                self.assertEqual(response.status_code, 403)
+                llamar.assert_not_called()
         self.assertEqual(self.intentos_usados(), 0)
 
     def test_el_estudiante_no_recibe_la_nota_sugerida_ni_la_rubrica(self):
         respuestas = (
-            self.pedir().data['retroalimentacion'],
+            self.pedir()[0].data['retroalimentacion'],
             self.cliente(self.estudiante).get('/api/retroalimentaciones/').data[0],
         )
 
@@ -181,13 +316,16 @@ class ImpulsoPermisosTests(ImpulsoTestCase):
             self.assertEqual(list(datos['detalle_ia']), ['pistas'])
 
         profesor = self.cliente(self.profesor).get('/api/retroalimentaciones/').data[0]
-        self.assertEqual(profesor['detalle_ia']['nota_sugerida'], 5.2)
-        self.assertEqual(len(profesor['detalle_ia']['rubrica']), 1)
+        self.assertEqual(profesor['detalle_ia']['nota_sugerida'], 4.2)
+        self.assertEqual(len(profesor['detalle_ia']['rubrica']), 6)
+        self.assertEqual(profesor['detalle_ia']['puntaje'], 15)
 
     def test_el_estudiante_ve_la_revision_solo_cuando_esta_validada(self):
         self.pedir()
         pk = Retroalimentacion.objects.get().pk
-        revision = {'pistas': [{'id': 'p1', 'paso': 'contexto', 'mensaje': 'Editada'}]}
+        revision = {'pistas': [
+            {'id': 'p1', 'paso': 'guiding-4', 'criterio': 'emociones', 'mensaje': 'Editada'},
+        ]}
         profesor = self.cliente(self.profesor)
         estudiante = self.cliente(self.estudiante)
 
@@ -202,6 +340,17 @@ class ImpulsoPermisosTests(ImpulsoTestCase):
         profesor.patch(f'/api/retroalimentaciones/{pk}/', {'estado': 'validated'}, format='json')
         vista = estudiante.get(f'/api/retroalimentaciones/{pk}/').data
         self.assertEqual(vista['revision_docente']['pistas'][0]['mensaje'], 'Editada')
+
+    def test_la_revision_rechaza_un_paso_que_no_existe(self):
+        self.pedir()
+        pk = Retroalimentacion.objects.get().pk
+        revision = {'pistas': [{'id': 'p1', 'paso': 'otro', 'mensaje': 'x'}]}
+
+        response = self.cliente(self.profesor).patch(
+            f'/api/retroalimentaciones/{pk}/', {'revision_docente': revision}, format='json',
+        )
+
+        self.assertEqual(response.status_code, 400)
 
     def test_el_profesor_no_modifica_la_propuesta_original(self):
         self.pedir()
@@ -227,6 +376,13 @@ class ProteccionDeIntentosTests(ImpulsoTestCase):
 
     def editar(self, **datos):
         return self.cliente(self.estudiante).patch(self.detalle, datos, format='json')
+
+    def test_guardar_un_borrador_nunca_descuenta_intentos(self):
+        response = self.editar(descripcion='Otro texto')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.intentos_usados(), 0)
+        self.assertFalse(Retroalimentacion.objects.exists())
 
     def test_el_estudiante_no_reinicia_sus_intentos(self):
         self.pedir()

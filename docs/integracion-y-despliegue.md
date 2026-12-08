@@ -101,8 +101,8 @@ Un sistema acotado pero bien conectado vale más que uno grande a medio integrar
 
 | Funcionalidad | Dónde queda | Motivo |
 |---|---|---|
-| Detección de datos sensibles (HU-05) | Frontend → OpenRouter | No hay recurso de backend; queda como evolución (GAP-06). |
-| Generación de "El Impulso" | Frontend (`impulseGenerator`, simulado) | La IA real es evolución (GAP-07). El impulso **sí se guarda** en el backend (B-I2). |
+| Detección de datos sensibles (HU-05) | Frontend → OpenRouter | No hay recurso de backend; queda como evolución (GAP-06). **Actualización (08-12-2026):** el backend repite la detección del frontend antes de llamar a la IA ([ia-impulso.md](./ia-impulso.md)). |
+| Generación de "El Impulso" | Frontend (`impulseGenerator`, simulado) | La IA real es evolución (GAP-07). El impulso **sí se guarda** en el backend (B-I2). **Actualización (08-12-2026):** la IA real está en el backend, con la rúbrica de la profesora: `POST /api/reflexiones/<id>/pedir-impulso/` reemplaza a `impulsos/` ([ia-impulso.md](./ia-impulso.md)). |
 
 Todo lo demás pasa a la API (sección 6), incluidos el **inicio de sesión** (cuentas de Django) y la **estructura configurable de talleres** (B-9).
 
@@ -559,6 +559,8 @@ Dejen la regla en una función propia (por ejemplo, `reflexIA_App/calificacion.p
 
 Resuelve el segundo conflicto de la sección 1.2.
 
+> **Reemplazado (08-12-2026):** `POST .../impulsos/` ya no existe. La IA del backend evalúa con la rúbrica y guarda el impulso en un solo paso: `POST /api/reflexiones/<id>/pedir-impulso/` ([ia-impulso.md](./ia-impulso.md)). Lo que sigue queda como registro de la tarea.
+
 Nuevo endpoint `POST /api/reflexiones/<id>/impulsos/` (una `@action(detail=True, methods=['post'])` en `ReflexionViewSet`, solo para el estudiante dueño):
 
 ```json
@@ -722,7 +724,7 @@ Notas:
 3. Vercel → **Add New → Project** → importar `reflexIA` → Framework **Vite** (lo detecta solo):
    - Build Command: `npm run build`.
    - Output: `dist`.
-4. Variables de entorno en Vercel: `VITE_API_URL=https://reflexia-backend.onrender.com/api`, y `VITE_OPENROUTER_API_KEY`.
+4. Variables de entorno en Vercel: `VITE_API_URL=https://reflexia-backend.onrender.com/api`. La clave de la IA va solo en Render (`IA_API_KEY`, [ia-impulso.md](./ia-impulso.md)), nunca en Vercel.
    - Vite **incrusta** estas variables al compilar, así que cambiarlas exige volver a desplegar (**Redeploy**).
    - Todo lo que empieza con `VITE_` queda visible en el navegador: nunca pongan ahí una clave del backend.
 5. **CORS en producción (Estudiante 1):** en Render, cambiar `CORS_ALLOWED_ORIGINS` a `http://localhost:5173,https://reflex-ia-iota.vercel.app`. La URL va exacta, con `https://` y sin `/` al final.

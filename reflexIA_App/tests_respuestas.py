@@ -6,7 +6,7 @@ Revisan que se guarden y se lean, que guardar no descuente intentos, quién
 puede verlas y los límites que acepta la API.
 """
 
-from .models import Reflexion, Retroalimentacion
+from .models import Reflexion
 from .tests_permisos import PermisosTestCase
 
 RESPUESTAS = {'guiding-4': 'Lo que planifiqué', 'guiding-5': 'Lo que ocurrió'}
@@ -57,18 +57,8 @@ class GuardarRespuestasTests(RespuestasTestCase):
 
         self.assertEqual(Reflexion.objects.get(pk=pk).intentos_usados, 0)
 
-    def test_el_impulso_guarda_una_copia(self):
-        pk = self.crear(respuestas=RESPUESTAS).data['id']
-        impulso = {'propuesta_ia': 'Buen inicio.', 'detalle_ia': {'pistas': []}}
-
-        response = self.cliente(self.estudiante).post(
-            f'/api/reflexiones/{pk}/impulsos/', impulso, format='json',
-        )
-        self.modificar(pk, {'respuestas': {'guiding-4': 'Texto cambiado después'}})
-
-        self.assertEqual(response.status_code, 201, response.data)
-        guardada = Retroalimentacion.objects.get(reflexion_id=pk)
-        self.assertEqual(guardada.relato['respuestas'], RESPUESTAS)
+    # La copia de las respuestas que guarda cada impulso se prueba en
+    # tests_impulsos.py (test_guarda_una_copia_de_las_respuestas).
 
 
 class RespuestasPermisosTests(RespuestasTestCase):

@@ -31,10 +31,10 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **278 pruebas en 11 archivos, todas pasan.**
+Al cierre de este documento: **308 pruebas en 12 archivos, todas pasan.**
 
 **Tipos:**
-- **Unitaria:** prueba un modelo, una señal o la configuración del panel de administración, sin pasar por la API.
+- **Unitaria:** prueba un modelo, una señal, una función o la configuración del panel de administración, sin pasar por la API.
 - **Integración:** hace una petición HTTP de punta a punta (URL, autenticación, permisos, serializador, base de datos y formato de la respuesta).
 
 ## Resumen
@@ -48,11 +48,12 @@ Al cierre de este documento: **278 pruebas en 11 archivos, todas pasan.**
 | [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (raíz, salud, login de la API navegable, CORS, HTTPS y backend de TiDB) | 17 | B-3, B-6 y B-7 |
 | [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 8 | B-5 |
-| [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso y protección de los intentos | 20 | B-I2 |
-| [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 13 | B-10 |
+| [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso con IA: evaluación con la rúbrica, descuento y protección de los intentos | 30 | B-I2 y GAP-07 |
+| [`tests_rubricas.py`](#tests_rubricaspy-rúbricas-escala-de-notas-y-llamada-a-la-ia) | Escala de notas, rúbricas, respuesta de la IA, datos sensibles y llamada al proveedor | 21 | GAP-07 |
+| [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 12 | B-10 |
 | [`tests_calificacion.py`](#tests_calificacionpy-nota-del-cuestionario) | Regla de la nota del cuestionario | 9 | B-Q1 |
 | [`tests_rendir.py`](#tests_rendirpy-rendir-el-cuestionario) | Rendir el cuestionario: el servidor corrige y guarda el intento | 23 | B-Q1 |
-| **Total** | 63 unitarias y 215 de integración | **278** | |
+| **Total** | 84 unitarias y 224 de integración | **308** | |
 
 ---
 
@@ -658,23 +659,55 @@ Comando: `python manage.py test reflexIA_App.tests_datos_iniciales.LoaddataTests
 
 ## `tests_impulsos.py`: El Impulso y protección de intentos
 
-`POST /api/reflexiones/<id>/impulsos/` y las reglas que impiden saltarse el límite de intentos. **17 pruebas.** Tarea: B-I2.
+`POST /api/reflexiones/<id>/pedir-impulso/` y las reglas que impiden saltarse el límite de intentos. La IA se simula (`_llamar` de `impulsos_ia.py`): ninguna prueba llama a un proveedor real. **30 pruebas.** Tareas: B-I2 y GAP-07 ([docs/ia-impulso.md](./ia-impulso.md)).
 
 ```bash
 python manage.py test reflexIA_App.tests_impulsos
 ```
 
-### `ImpulsoDescuentoTests`
+### `PedirImpulsoTests`
 
-Descuento y límite. Comando: `python manage.py test reflexIA_App.tests_impulsos.ImpulsoDescuentoTests`
+Comando: `python manage.py test reflexIA_App.tests_impulsos.PedirImpulsoTests`
 
 | Prueba | Tipo | Qué verifica |
 |---|---|---|
-| `test_pedir_un_impulso_lo_guarda_y_descuenta_un_intento` | Integración | Guarda el impulso y suma un intento. |
-| `test_guarda_una_copia_del_relato` | Integración | El relato guardado no cambia si después se edita la reflexión. |
-| `test_rechaza_pedir_mas_impulsos_que_el_limite_del_taller` | Integración | Al llegar al límite responde 400 y no descuenta. |
-| `test_guardar_un_borrador_nunca_descuenta_intentos` | Integración | Invariante de HU-03. |
-| `test_un_impulso_mal_formado_no_descuenta` | Integración | Un formato inválido responde 400 sin gastar intentos. |
+| `test_guarda_el_impulso_y_descuenta_un_intento` | Integración | Responde 201, suma un intento y guarda el comentario general. |
+| `test_el_servidor_calcula_la_nota_con_la_rubrica` | Integración | Con los niveles de la IA calcula puntaje (15 de 24) y nota (4,2), y guarda cada criterio con su etiqueta. |
+| `test_las_pistas_indican_la_pregunta_y_el_criterio` | Integración | Cada pista trae `paso` y `criterio`. |
+| `test_el_taller_1_no_necesita_contexto` | Integración | Su ficha no pide contexto: antes se rechazaba por eso. |
+| `test_guarda_una_copia_de_las_respuestas` | Integración | La copia (relato y `respuestas`) no cambia si después se edita. |
+| `test_evalua_un_taller_que_responde_en_respuestas` | Integración | Taller 2: la IA recibe su objetivo, sus 10 criterios y las preguntas con las respuestas. |
+| `test_las_rutas_antiguas_ya_no_existen` | Integración | `generar-impulso` e `impulsos` responden 404. |
+
+### `AntesDeLlamarALaIATests`
+
+Lo que se rechaza sin llamar a la IA ni descontar. Comando: `python manage.py test reflexIA_App.tests_impulsos.AntesDeLlamarALaIATests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_requiere_confirmar_la_anonimizacion` | Integración | Sin `confirmo_anonimizacion: true` responde 400. |
+| `test_rechaza_respuestas_cortas_y_dice_cuales` | Integración | El mensaje nombra solo las preguntas con menos de 50 caracteres. |
+| `test_rechaza_respuestas_demasiado_largas` | Integración | Más de 15.000 caracteres en total responde 400. |
+| `test_rechaza_datos_sensibles` | Integración | 400 `datos_sensibles`, con la pregunta y el tipo de dato. |
+| `test_rechaza_pedir_mas_impulsos_que_el_limite_del_taller` | Integración | Al llegar al límite responde 400 sin llamar a la IA. |
+
+### `IANoDisponibleTests`
+
+Comando: `python manage.py test reflexIA_App.tests_impulsos.IANoDisponibleTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_si_la_ia_no_responde_no_descuenta` | Integración | 503 `ia_no_disponible`, sin intento descontado ni impulso guardado. |
+| `test_reintenta_una_vez_si_la_respuesta_no_sirve` | Integración | Una respuesta inválida se pide de nuevo; la segunda se guarda. |
+| `test_dos_respuestas_que_no_sirven_no_descuentan` | Integración | Dos respuestas inválidas responden 503 y quedan en el log. |
+
+### `LimitePorTiempoTests`
+
+Comando: `python manage.py test reflexIA_App.tests_impulsos.LimitePorTiempoTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_limita_los_pedidos_seguidos` | Integración | Pasado el límite responde 429 con el mensaje en español; también cuentan los rechazados. |
 
 ### `ImpulsoPermisosTests`
 
@@ -684,8 +717,9 @@ Quién pide y qué se ve. Comando: `python manage.py test reflexIA_App.tests_imp
 |---|---|---|
 | `test_otro_estudiante_recibe_404` | Integración | No se pide sobre la reflexión de otro. |
 | `test_profesor_y_administrador_no_piden_impulsos` | Integración | Reciben 403. |
-| `test_el_estudiante_no_recibe_la_nota_sugerida_ni_la_rubrica` | Integración | Solo el profesor las ve. |
-| `test_el_estudiante_ve_la_revision_solo_cuando_esta_validada` | Integración | Un borrador de revisión no se muestra. |
+| `test_el_estudiante_no_recibe_la_nota_sugerida_ni_la_rubrica` | Integración | El estudiante solo recibe las pistas; el profesor ve nota, rúbrica y puntaje. |
+| `test_el_estudiante_ve_la_revision_solo_cuando_esta_validada` | Integración | Un borrador de revisión no se muestra. Acepta pistas sobre `guiding-N`. |
+| `test_la_revision_rechaza_un_paso_que_no_existe` | Integración | Un `paso` que no es del relato ni `guiding-N` responde 400. |
 | `test_el_profesor_no_modifica_la_propuesta_original` | Integración | La propuesta de la IA queda para auditar. |
 
 ### `ProteccionDeIntentosTests`
@@ -694,6 +728,7 @@ Formas de saltarse el límite. Comando: `python manage.py test reflexIA_App.test
 
 | Prueba | Tipo | Qué verifica |
 |---|---|---|
+| `test_guardar_un_borrador_nunca_descuenta_intentos` | Integración | Invariante de HU-03. |
 | `test_el_estudiante_no_reinicia_sus_intentos` | Integración | Enviar `intentos_usados` se ignora al editar. |
 | `test_una_reflexion_nueva_no_trae_intentos_usados` | Integración | También se ignora al crear. |
 | `test_el_estudiante_no_elimina_reflexiones` | Integración | Responde 403. |
@@ -704,9 +739,82 @@ Formas de saltarse el límite. Comando: `python manage.py test reflexIA_App.test
 
 ---
 
+## `tests_rubricas.py`: Rúbricas, escala de notas y llamada a la IA
+
+Funciones de `rubricas.py` e `impulsos_ia.py`. Usan `SimpleTestCase`, sin base de datos, y simulan la red: ninguna prueba sale a internet. **21 pruebas.** Tarea: GAP-07.
+
+```bash
+python manage.py test reflexIA_App.tests_rubricas
+```
+
+### `EscalaDeNotasTests`
+
+Comando: `python manage.py test reflexIA_App.tests_rubricas.EscalaDeNotasTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_reproduce_las_tablas_de_la_profesora` | Unitaria | Cada fila de las tablas de los talleres 1, 2 y 3 (24, 40 y 28 puntos) da la misma nota. |
+| `test_taller_4_usa_la_misma_escala` | Unitaria | 56 puntos, 4,0 desde el 60 % (pendiente de confirmar con la profesora). |
+
+### `RubricasTests`
+
+Comando: `python manage.py test reflexIA_App.tests_rubricas.RubricasTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_cada_taller_tiene_los_criterios_de_su_instrumento` | Unitaria | 6, 10, 7 y 14 criterios. |
+| `test_claves_unicas_y_preguntas_del_formulario` | Unitaria | Sin claves repetidas, y las preguntas usan las claves del frontend. |
+| `test_los_talleres_1_3_y_4_evaluan_el_banco_de_prompts` | Unitaria | Su último criterio es el de los prompts. |
+| `test_lee_las_respuestas_del_relato_y_de_respuestas` | Unitaria | Lee cada pregunta de su campo; sin responder queda vacía. |
+
+### `ValidarRespuestaTests`
+
+Comando: `python manage.py test reflexIA_App.tests_rubricas.ValidarRespuestaTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_arma_el_detalle_con_la_nota_calculada` | Unitaria | Nivel 3 en los 6 criterios: 18 puntos y nota 5,1. |
+| `test_acepta_json_entre_bloques_de_codigo` | Unitaria | Quita el bloque ` ```json ` si el modelo lo agrega. |
+| `test_corta_los_textos_demasiado_largos` | Unitaria | Una pista larga se corta a 600 caracteres con "…". |
+| `test_rechaza_respuestas_que_no_sirven` | Unitaria | 13 casos: sin JSON, criterios que faltan, sobran o se repiten, niveles fuera de 1 a 4, textos vacíos y pistas sobre pasos o criterios ajenos. |
+
+### `DatosSensiblesTests`
+
+Comando: `python manage.py test reflexIA_App.tests_rubricas.DatosSensiblesTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_detecta_los_mismos_datos_que_el_frontend` | Unitaria | RUT, correo, teléfono, nombres de estudiantes y docentes, y establecimientos. |
+| `test_no_marca_textos_anonimizados` | Unitaria | "un colegio de La Serena" o "un estudiante" no se marcan. |
+
+### `LlamarALaIATests`
+
+Comando: `python manage.py test reflexIA_App.tests_rubricas.LlamarALaIATests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_usa_el_primer_modelo_si_responde` | Unitaria | URL, clave y `User-Agent` propio (sin él, Groq responde 403), con el primer modelo. |
+| `test_si_el_primero_esta_saturado_prueba_el_siguiente` | Unitaria | Un 429 pasa al modelo de respaldo y queda en el log. |
+| `test_si_no_responde_a_tiempo_prueba_el_siguiente` | Unitaria | Igual con un tiempo agotado. |
+| `test_todos_saturados_pide_volver_a_intentar` | Unitaria | Si todos responden 429, pide volver en un minuto. |
+| `test_una_clave_rechazada_no_prueba_otros_modelos` | Unitaria | Un 401 se informa como mala configuración. |
+| `test_sin_clave_no_llama` | Unitaria | Sin `IA_API_KEY` no sale ninguna petición. |
+| `test_pide_la_respuesta_con_el_esquema_del_taller` | Unitaria | Esquema estricto con los criterios del taller y niveles 1 a 4. |
+| `test_formato_simple_para_otros_proveedores` | Unitaria | Con `json_object` y sin `reasoning_effort`. |
+
+### `PromptTests`
+
+Comando: `python manage.py test reflexIA_App.tests_rubricas.PromptTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_separa_las_instrucciones_de_las_respuestas_del_estudiante` | Unitaria | El texto del estudiante va aparte de las instrucciones, que piden no obedecerlo. |
+
+---
+
 ## `tests_respuestas.py`: Respuestas de los formularios
 
-El campo `respuestas` de `/api/reflexiones/`, con las preguntas propias de cada taller. **13 pruebas.** Tarea: B-10.
+El campo `respuestas` de `/api/reflexiones/`, con las preguntas propias de cada taller. La copia que guarda cada impulso se prueba en `tests_impulsos.py`. **12 pruebas.** Tarea: B-10.
 
 ```bash
 python manage.py test reflexIA_App.tests_respuestas
@@ -723,7 +831,6 @@ Comando: `python manage.py test reflexIA_App.tests_respuestas.GuardarRespuestasT
 | `test_modificar_otro_campo_las_conserva` | Integración | Un PATCH sin `respuestas` no las borra. |
 | `test_enviar_respuestas_nuevas_reemplaza_las_anteriores` | Integración | El objeto enviado sustituye al anterior. |
 | `test_guardar_no_descuenta_intentos` | Integración | Invariante de HU-03. |
-| `test_el_impulso_guarda_una_copia` | Integración | La copia del impulso no cambia al editar después. |
 
 ### `RespuestasPermisosTests`
 

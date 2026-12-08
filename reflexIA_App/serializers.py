@@ -298,7 +298,7 @@ class ReflexionSerializer(serializers.ModelSerializer):
             'fecha_creacion',
             'fecha_actualizacion',
         )
-        # `intentos_usados` solo cambia con POST .../impulsos/ (tarea B-I2).
+        # `intentos_usados` solo cambia con POST .../pedir-impulso/.
         read_only_fields = ('intentos_usados', 'fecha_creacion', 'fecha_actualizacion')
         extra_kwargs = {
             # Igual que en los intentos: un profesor existe, pero no puede
@@ -317,39 +317,31 @@ class ReflexionSerializer(serializers.ModelSerializer):
 
 
 # ─────────────────────────────────────────────
-# Impulso completo (tarea B-I2)
+# Impulso de la IA (docs/ia-impulso.md)
 # ─────────────────────────────────────────────
 
-# Los cuatro pasos del relato, con el mismo nombre que en `Reflexion`.
-PASOS_DEL_RELATO = ('contexto', 'descripcion', 'actores', 'relevancia')
-# Datos de `detalle_ia` que el estudiante no recibe.
-DETALLE_SOLO_DOCENTE = ('nota_sugerida', 'justificacion_nota', 'rubrica')
+# Datos de `detalle_ia` que el estudiante no recibe: la evaluación con la
+# rúbrica es solo para el profesor guía.
+DETALLE_SOLO_DOCENTE = (
+    'nota_sugerida', 'justificacion_nota', 'rubrica', 'puntaje', 'puntaje_maximo', 'modelo',
+)
 
 
 class PistaSerializer(serializers.Serializer):
-    """Una orientación sobre un paso del relato."""
+    """Una orientación sobre una pregunta del taller."""
 
     id = serializers.CharField(max_length=60)
-    paso = serializers.ChoiceField(choices=PASOS_DEL_RELATO)
+    # Un campo del relato o una pregunta guardada en `respuestas`.
+    paso = serializers.RegexField(
+        r'^(contexto|descripcion|actores|relevancia|guiding-\d{1,2})$',
+        max_length=60,
+        error_messages={
+            'invalid': 'El paso debe ser un campo del relato o una pregunta del taller (guiding-N).',
+        },
+    )
+    # Clave del criterio de la rúbrica al que apunta (rubricas.py).
+    criterio = serializers.CharField(max_length=60, required=False)
     mensaje = serializers.CharField(max_length=1000)
-
-
-class CriterioRubricaSerializer(serializers.Serializer):
-    paso = serializers.ChoiceField(choices=PASOS_DEL_RELATO)
-    clave = serializers.CharField(max_length=60)
-    etiqueta = serializers.CharField(max_length=200)
-    cumplido = serializers.BooleanField()
-    puntos = serializers.FloatField(min_value=0)
-    puntos_maximos = serializers.FloatField(min_value=0)
-
-
-class DetalleIASerializer(serializers.Serializer):
-    # La lista puede venir vacía: la IA no encontró aspectos por profundizar.
-    pistas = PistaSerializer(many=True, max_length=30)
-    # FloatField y no DecimalField: el valor se guarda dentro de un JSON.
-    nota_sugerida = serializers.FloatField(min_value=1.0, max_value=7.0, required=False)
-    justificacion_nota = serializers.CharField(max_length=2000, required=False, allow_blank=True)
-    rubrica = CriterioRubricaSerializer(many=True, max_length=30, required=False)
 
 
 class RevisionDocenteSerializer(serializers.Serializer):
@@ -357,13 +349,6 @@ class RevisionDocenteSerializer(serializers.Serializer):
 
     pistas = PistaSerializer(many=True, max_length=30)
     notas_calificacion = serializers.CharField(max_length=2000, required=False, allow_blank=True)
-
-
-class ImpulsoSerializer(serializers.Serializer):
-    """Petición de POST /api/reflexiones/<id>/impulsos/."""
-
-    propuesta_ia = serializers.CharField(max_length=2000)
-    detalle_ia = DetalleIASerializer()
 
 
 class RetroalimentacionSerializer(serializers.ModelSerializer):
@@ -392,7 +377,7 @@ class RetroalimentacionSerializer(serializers.ModelSerializer):
             'numero_intento',
             'fecha',
         )
-        # Los datos del impulso solo los escribe POST .../impulsos/.
+        # Los datos del impulso solo los escribe POST .../pedir-impulso/.
         read_only_fields = ('detalle_ia', 'relato', 'numero_intento', 'fecha')
         extra_kwargs = {
             'reflexion': {

@@ -45,6 +45,8 @@ reflexIA_BackEnd/
 │   ├── signals.py        # Crea y borra la cuenta de Django junto con la whitelist, y envía la invitación
 │   ├── correos.py        # Correos de contraseña (invitación y recuperación) por Brevo
 │   ├── cuentas.py        # Cuenta de Django de cada correo y si ya creó su contraseña
+│   ├── impulsos_ia.py    # El Impulso: evaluación con IA según la rúbrica
+│   ├── rubricas.py       # Rúbricas de los talleres y escala de notas
 │   ├── templates/correos/ # Textos de los correos (texto plano y HTML)
 │   ├── exceptions.py     # Formato uniforme de las respuestas de error
 │   ├── urls.py           # Router de DRF con los recursos y rutas de autenticación
@@ -56,7 +58,8 @@ reflexIA_BackEnd/
 │   ├── tests_cuentas.py  # Pruebas de cuentas, cierre, vencimiento y bloqueo del login
 │   ├── tests_contrasenas.py # Pruebas de las contraseñas por correo
 │   ├── tests_datos_iniciales.py # Pruebas de los fixtures
-│   ├── tests_impulsos.py # Pruebas de El Impulso y la protección de intentos (B-I2)
+│   ├── tests_impulsos.py # Pruebas de El Impulso y la protección de intentos
+│   ├── tests_rubricas.py # Pruebas de la escala de notas, las rúbricas y la llamada a la IA
 │   ├── tests_respuestas.py # Pruebas de las respuestas de los formularios (B-10)
 │   └── fixtures/         # Datos iniciales: talleres, preguntas e innovaciones
 ├── docs/                 # Documentación
@@ -115,6 +118,8 @@ python -c "from django.core.management.utils import get_random_secret_key as k; 
 `TOKEN_HORAS` (2) es cuánto dura una sesión. `LOGIN_INTENTOS_MAXIMOS` (5) y `LOGIN_BLOQUEO_MINUTOS` (6) controlan el bloqueo del login tras contraseñas incorrectas. Los tres tienen valor por defecto, así que pueden faltar en el `.env`.
 
 `BREVO_API_KEY` es la clave para enviar los correos de contraseña. En local puede quedar vacía: los correos se muestran en la consola de `runserver`, con el enlace. Si se pone, se envían de verdad. Ver [docs/correo-brevo.md](./docs/correo-brevo.md).
+
+`IA_API_KEY` es la clave de la IA de "El Impulso" (por defecto, el plan gratuito de Groq). Sin ella, pedir un impulso responde `503` y no descuenta intentos; las pruebas no la necesitan. Ver [docs/ia-impulso.md](./docs/ia-impulso.md).
 
 ### 5. Crear la base de datos MySQL
 La base del proyecto es **MySQL 8.4**. Se prepara una sola vez por computador:
@@ -179,7 +184,7 @@ Las **preguntas reales** de la profesora tampoco van en el repositorio, que es p
 python manage.py test
 ```
 
-Catálogo de las 278 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+Catálogo de las 308 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
 
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
@@ -236,6 +241,7 @@ Se cargan en **Environment** del servicio; los valores secretos no están en el 
 | `DEFAULT_FROM_EMAIL` | `ReflexIA <reflexia.devs@gmail.com>` |
 | `FRONTEND_URL` | `https://reflex-ia-iota.vercel.app` (para el enlace de los correos) |
 | `PASSWORD_RESET_TIMEOUT` | `259200` (72 horas) |
+| `IA_API_KEY` | La clave de la IA de "El Impulso" ([docs/ia-impulso.md](./docs/ia-impulso.md)) |
 
 `TOKEN_HORAS`, `LOGIN_INTENTOS_MAXIMOS` y `LOGIN_BLOQUEO_MINUTOS` usan su valor por defecto. Si se regenera la contraseña de TiDB, hay que actualizar `DB_PASSWORD` en Render.
 
@@ -440,7 +446,7 @@ El análisis de un incidente crítico que cada estudiante escribe en un taller (
 | GET | `/api/reflexiones/<id>/` | Muestra una reflexión |
 | PUT / PATCH | `/api/reflexiones/<id>/` | Modifica una reflexión (por ejemplo, la envía) |
 | DELETE | `/api/reflexiones/<id>/` | Elimina una reflexión (el estudiante no puede) |
-| POST | `/api/reflexiones/<id>/impulsos/` | Guarda "El Impulso" y descuenta un intento (solo el estudiante dueño) |
+| POST | `/api/reflexiones/<id>/pedir-impulso/` | "El Impulso": la IA evalúa el taller con su rúbrica, se guarda y descuenta un intento (solo el estudiante dueño) |
 
 * **Payload esperado (JSON):**
   ```json
@@ -461,23 +467,15 @@ El análisis de un incidente crítico que cada estudiante escribe en un taller (
 * **Validaciones:** `estudiante` es el id de un usuario autorizado con rol `student`; `taller` es el id de un taller existente; un estudiante tiene una sola reflexión por taller. Si no se cumple, la API responde `400 Bad Request` con el motivo.
 * **Reglas del estudiante:** la reflexión nace como `draft`, solo puede pasar a `submitted`, no puede cambiar de taller ni eliminarse. Guardar un borrador nunca descuenta intentos.
 
-**Impulsos (`POST /api/reflexiones/<id>/impulsos/`).** El frontend genera el impulso; el servidor lo guarda junto con una copia del relato (incluidas las `respuestas`) y descuenta un intento. Hay que guardar el borrador antes de pedirlo.
+**El Impulso (`POST /api/reflexiones/<id>/pedir-impulso/`).** La IA evalúa las respuestas guardadas del taller con la rúbrica de la profesora: un nivel del 1 al 4 por criterio y pistas para el estudiante. El servidor calcula la nota sugerida (escala del 60 %), guarda el impulso con una copia de las respuestas y descuenta un intento. Hay que guardar el borrador antes de pedirlo. Detalles y formato completo en [docs/ia-impulso.md](./docs/ia-impulso.md).
 
 ```json
-{
-  "propuesta_ia": "Comentario general",
-  "detalle_ia": {
-    "pistas": [{"id": "p1", "paso": "contexto", "mensaje": "¿Qué sabían antes?"}],
-    "nota_sugerida": 5.2,
-    "justificacion_nota": "Falta fundamento.",
-    "rubrica": [{"paso": "contexto", "clave": "previos", "etiqueta": "Conocimientos previos", "cumplido": false, "puntos": 0, "puntos_maximos": 2}]
-  }
-}
+{"confirmo_anonimizacion": true}
 ```
 
-* **Obligatorios:** `propuesta_ia` y `detalle_ia.pistas` (puede ser una lista vacía). `paso` = `contexto`, `descripcion`, `actores` o `relevancia`.
-* **Respuesta 201:** `retroalimentacion`, `intentos_usados` e `intentos_maximos`.
-* **Rechazos:** 400 si ya se usaron los intentos del taller o el formato no es válido; 403 si no es estudiante; 404 si la reflexión es de otro.
+* **Respuesta 201:** `retroalimentacion`, `intentos_usados` e `intentos_maximos`. La retroalimentación trae el comentario general en `propuesta_ia` y las pistas en `detalle_ia.pistas` (`paso` = campo del relato o `guiding-N`, y `criterio`).
+* **Antes de llamar a la IA, sin descontar:** 400 si falta la confirmación, si alguna respuesta tiene menos de 50 caracteres (dice cuáles), si todas suman más de 15.000, si ya se usaron los intentos, o `datos_sensibles` si detecta un nombre, RUT, correo, teléfono o establecimiento.
+* **Otros rechazos:** 503 `ia_no_disponible` si la IA no respondió (tampoco descuenta); 429 con más de 10 pedidos por hora; 403 si no es estudiante; 404 si la reflexión es de otro.
 
 ### 6. Recurso: Retroalimentaciones (`/api/retroalimentaciones/`)
 
@@ -502,7 +500,7 @@ Propuesta de la IA y comentario docente asociados a una reflexión (HU-02).
   ```
 * **Respuesta:** incluye `correo_estudiante` y `numero_taller` de la reflexión, y los datos del impulso (`detalle_ia`, `relato`, `numero_intento`, `fecha`); son de solo lectura.
 * **Revisión docente:** `revision_docente` guarda las pistas editadas (`pistas`) y `notas_calificacion`.
-* **Lo que no ve el estudiante:** `nota_sugerida`, `justificacion_nota` ni `rubrica`; `revision_docente` solo cuando el estado es `validated`.
+* **Lo que no ve el estudiante:** la evaluación con la rúbrica (`nota_sugerida`, `justificacion_nota`, `rubrica`, `puntaje`, `puntaje_maximo` y `modelo`); `revision_docente` solo cuando el estado es `validated`.
 * **Valores permitidos:** `estado` = `pending` (pendiente), `edited` (editada) o `validated` (validada).
 * **Opcionales:** `comentario_docente` (por defecto vacío) y `estado` (por defecto `pending`).
 * **Validaciones:** `reflexion` debe ser el id de una reflexión existente. La propuesta de IA es obligatoria.

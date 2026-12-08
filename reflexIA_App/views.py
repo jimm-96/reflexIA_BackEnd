@@ -14,11 +14,10 @@ from rest_framework.decorators import action
 from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.exceptions import ErrorDetail, NotFound, PermissionDenied, Throttled, ValidationError
-from rest_framework.exceptions import APIException
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
 from .authentication import esta_vencido, vencimiento
@@ -46,7 +45,7 @@ from .cuentas import (
     esta_activada,
     obtener_o_crear_cuenta,
 )
-from .impulsos_ia import ImpulsoIAError, generar_impulso
+from .impulsos_ia import evaluar_taller, revisar_antes_de_enviar
 from .models import (
     Evaluacion,
     Innovacion,
@@ -70,7 +69,6 @@ from .serializers import (
     CrearContrasenaSerializer,
     EstudianteSerializer,
     EvaluacionSerializer,
-    ImpulsoSerializer,
     InnovacionSerializer,
     IntentoCuestionarioSerializer,
     NombrePropioSerializer,
@@ -90,11 +88,6 @@ logger = logging.getLogger(__name__)
 ESTUDIANTE = 'student'
 PROFESOR = 'teacher'
 ADMINISTRADOR = 'admin'
-
-
-class IAUnDisponible(APIException):
-    status_code = 503
-    default_code = 'ia_no_disponible'
 
 
 # ─────────────────────────────────────────────
@@ -680,6 +673,12 @@ MENSAJE_REFLEXION_REPETIDA = next(
 )
 
 
+class LimiteImpulsosPorEstudiante(UserRateThrottle):
+    # 10 pedidos por hora por estudiante (settings.DEFAULT_THROTTLE_RATES):
+    # cada uno llama a la IA, y su plan gratuito tiene un cupo diario.
+    scope = 'impulsos'
+
+
 class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
     # select_related trae el estudiante y el taller de cada reflexión en
     # la misma consulta, porque la respuesta incluye el correo y el número.
@@ -732,72 +731,52 @@ class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
     @action(
         detail=True,
         methods=['post'],
-        url_path='generar-impulso',
+        url_path='pedir-impulso',
         permission_classes=[EstaEnWhitelist, EsEstudiante],
+        throttle_classes=[LimiteImpulsosPorEstudiante],
     )
-    def generar_impulso(self, request, pk=None):
-        """Genera orientación pedagógica con OpenRouter sin descontar intentos."""
-        propia = self.get_object()
-        confirmacion = request.data.get('confirmo_anonimizacion')
-        if confirmacion is not True:
-            raise ValidationError(
-                {'confirmo_anonimizacion': ['Confirma que revisaste y anonimizaste los datos sensibles.']}
-            )
-
-        if propia.intentos_usados >= propia.taller.intentos_maximos:
-            raise ValidationError(
-                f'Ya usaste los {propia.taller.intentos_maximos} intentos de revisión de este taller.'
-            )
-
-        minimo = 50
-        campos = ('contexto', 'descripcion', 'actores', 'relevancia')
-        if any(len((getattr(propia, campo) or '').strip()) < minimo for campo in campos):
-            raise ValidationError(
-                f'Cada uno de los cuatro pasos debe tener al menos {minimo} caracteres.'
-            )
-
-        try:
-            resultado = generar_impulso(propia)
-        except ImpulsoIAError as error:
-            raise IAUnDisponible(str(error)) from error
-
-        return Response(resultado)
-
-    @action(detail=True, methods=['post'], permission_classes=[EstaEnWhitelist, EsEstudiante])
-    def impulsos(self, request, pk=None):
+    def pedir_impulso(self, request, pk=None):
         """
-        POST /api/reflexiones/<id>/impulsos/: guarda "El Impulso" y descuenta
-        un intento de revisión (tarea B-I2).
+        POST /api/reflexiones/<id>/pedir-impulso/: "El Impulso" con IA.
 
-        Es la única forma de gastar intentos: guardar un borrador nunca los
-        descuenta (invariante de HU-03).
+        La IA evalúa el taller con la rúbrica de la profesora; el servidor
+        calcula la nota sugerida, guarda el impulso con una copia de las
+        respuestas y descuenta un intento de revisión. Es la única forma de
+        gastar intentos: guardar un borrador nunca los descuenta (HU-03).
+
+        Si algo falla antes de guardar (respuestas cortas, datos sensibles,
+        IA no disponible), no se descuenta nada. Detalles en docs/ia-impulso.md.
         """
         # Aplica el filtro de registros propios: la de otro estudiante es 404.
         propia = self.get_object()
-        impulso = ImpulsoSerializer(data=request.data)
-        impulso.is_valid(raise_exception=True)
+        if request.data.get('confirmo_anonimizacion') is not True:
+            raise ValidationError(
+                {'confirmo_anonimizacion': ['Confirma que revisaste y anonimizaste los datos sensibles.']}
+            )
+        self._revisar_intentos(propia)
+        respuestas = revisar_antes_de_enviar(propia)
+        # Las respuestas tal como las evaluó la IA.
+        relato = {
+            campo: getattr(propia, campo)
+            for campo in ('contexto', 'descripcion', 'actores', 'relevancia', 'respuestas')
+        }
+
+        # La IA puede tardar varios segundos: se llama fuera de la
+        # transacción, para no dejar la fila bloqueada mientras tanto.
+        resultado = evaluar_taller(propia, respuestas)
 
         with transaction.atomic():
             # Bloquea la fila: dos peticiones a la vez (doble clic) se
             # atienden en orden y no pueden pasar el límite.
             reflexion = Reflexion.objects.select_for_update().get(pk=propia.pk)
-            maximos = reflexion.taller.intentos_maximos
-            if reflexion.intentos_usados >= maximos:
-                raise ValidationError(
-                    f'Ya usaste los {maximos} intentos de revisión de este taller.'
-                )
+            maximos = self._revisar_intentos(reflexion)
             reflexion.intentos_usados += 1
             reflexion.save(update_fields=['intentos_usados', 'fecha_actualizacion'])
             retroalimentacion = Retroalimentacion.objects.create(
                 reflexion=reflexion,
-                propuesta_ia=impulso.validated_data['propuesta_ia'],
-                detalle_ia=impulso.validated_data['detalle_ia'],
-                relato={
-                    campo: getattr(reflexion, campo)
-                    for campo in (
-                        'contexto', 'descripcion', 'actores', 'relevancia', 'respuestas',
-                    )
-                },
+                propuesta_ia=resultado['comentario_general'],
+                detalle_ia=resultado['detalle_ia'],
+                relato=relato,
                 numero_intento=reflexion.intentos_usados,
             )
 
@@ -811,6 +790,22 @@ class ReflexionViewSet(RegistrosPropiosMixin, ViewSetConRoles):
                 'intentos_maximos': maximos,
             },
             status=201,
+        )
+
+    def _revisar_intentos(self, reflexion):
+        """Rechaza el pedido si ya no quedan intentos; devuelve el máximo del taller."""
+        maximos = reflexion.taller.intentos_maximos
+        if reflexion.intentos_usados >= maximos:
+            raise ValidationError(f'Ya usaste los {maximos} intentos de revisión de este taller.')
+        return maximos
+
+    def throttled(self, request, wait):
+        # Solo `pedir-impulso` tiene límite por tiempo en este ViewSet.
+        minutos = max(1, math.ceil((wait or 60) / 60))
+        unidad = 'minuto' if minutos == 1 else 'minutos'
+        raise Throttled(
+            wait,
+            detail=f'Pediste demasiados impulsos seguidos. Vuelve a intentarlo en {minutos} {unidad}.',
         )
 
 
