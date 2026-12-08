@@ -326,6 +326,7 @@ class ReflexionSerializer(serializers.ModelSerializer):
 # rúbrica es solo para el profesor guía.
 DETALLE_SOLO_DOCENTE = (
     'nota_sugerida', 'justificacion_nota', 'rubrica', 'puntaje', 'puntaje_maximo', 'modelo',
+    'version_rubrica',
 )
 
 

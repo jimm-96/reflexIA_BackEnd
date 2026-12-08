@@ -79,6 +79,11 @@ class ImpulsoTestCase(PermisosTestCase):
         self.reflexion.refresh_from_db()
         return self.reflexion.intentos_usados
 
+    def cambiar(self, **campos):
+        """Cambia respuestas del borrador sin tocar los intentos ya usados."""
+        Reflexion.objects.filter(pk=self.reflexion.pk).update(**campos)
+        self.reflexion.refresh_from_db()
+
 
 class PedirImpulsoTests(ImpulsoTestCase):
     def test_guarda_el_impulso_y_descuenta_un_intento(self):
@@ -108,10 +113,11 @@ class PedirImpulsoTests(ImpulsoTestCase):
             {
                 'numero': 1, 'clave': 'descripcion', 'etiqueta': 'Descripción del hecho',
                 'nivel': 4, 'nivel_nombre': 'Destacado', 'puntos_maximos': 4,
-                'justificacion': 'Justificación de descripcion.',
+                'justificacion': 'Justificación de descripcion.', 'conservado': False,
             },
         )
         self.assertEqual([c['nivel'] for c in detalle['rubrica']], list(NIVELES_TALLER_1))
+        self.assertEqual(detalle['version_rubrica'], 1)
 
     def test_las_pistas_indican_la_pregunta_y_el_criterio(self):
         self.pedir()
@@ -223,10 +229,10 @@ class AntesDeLlamarALaIATests(ImpulsoTestCase):
     def test_rechaza_pedir_mas_impulsos_que_el_limite_del_taller(self):
         self.taller.intentos_maximos = 2
         self.taller.save()
-        self.pedir()
-        self.pedir()
-
-        response, llamar = self.pedir()
+        for version in range(3):
+            # Cada impulso con una respuesta distinta: sin cambios se rechaza antes.
+            self.cambiar(descripcion=f'{TEXTO} Versión {version}.')
+            response, llamar = self.pedir()
 
         self.assertEqual(response.status_code, 400)
         self.assertIn('Ya usaste los 2 intentos', response.data['mensaje'])
@@ -308,6 +314,111 @@ class DatosPersonalesEnElImpulsoTests(ImpulsoTestCase):
 
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(self.intentos_usados(), 1)
+
+
+class ConservarNivelesTests(ImpulsoTestCase):
+    """Desde el segundo impulso, solo se reevalúa lo que cambió."""
+
+    def evaluacion_de(self, criterios):
+        """Respuesta de la IA que evalúa solo `criterios` ({clave: nivel})."""
+        datos = json.loads(respuesta_ia(niveles=NIVELES_TALLER_1))
+        datos['criterios'] = [
+            {'criterio': clave, 'nivel': nivel, 'justificacion': f'Nueva justificación de {clave}.'}
+            for clave, nivel in criterios.items()
+        ]
+        return json.dumps(datos, ensure_ascii=False)
+
+    def test_sin_cambios_no_llama_a_la_ia_ni_descuenta(self):
+        self.pedir()
+
+        response, llamar = self.pedir()
+
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(response.data['error'], 'validacion')
+        self.assertIn('No cambiaste ninguna respuesta', response.data['mensaje'])
+        llamar.assert_not_called()
+        self.assertEqual(self.intentos_usados(), 1)
+
+    def test_los_espacios_y_saltos_de_linea_no_cuentan_como_cambio(self):
+        self.pedir()
+        self.cambiar(
+            descripcion='  ' + TEXTO.replace(' ', '   ') + '\n\n',
+            respuestas={**RESPUESTAS_TALLER_1, 'guiding-4': TEXTO.replace(', ', ',\n')},
+        )
+
+        response, llamar = self.pedir()
+
+        self.assertEqual(response.status_code, 400, response.data)
+        llamar.assert_not_called()
+
+    def test_conserva_los_criterios_cuyas_respuestas_no_cambiaron(self):
+        self.pedir()
+        # Solo cambia "¿Qué emociones generó?", que evalúa el criterio emociones.
+        self.cambiar(respuestas={**RESPUESTAS_TALLER_1, 'guiding-4': TEXTO + ' Sentí frustración.'})
+
+        response, llamar = self.pedir(respuesta=self.evaluacion_de({'emociones': 4}))
+
+        self.assertEqual(response.status_code, 201, response.data)
+        # La IA evalúa solo emociones y recibe los demás niveles como dados.
+        mensajes, _, esquema, _ = llamar.call_args.args
+        self.assertEqual(esquema['properties']['criterios']['items']['properties']['criterio']['enum'], ['emociones'])
+        rubrica_enviada = json.loads(mensajes[1]['content'])['rubrica']
+        self.assertEqual(rubrica_enviada[0]['nivel_conservado'], 4)
+        self.assertEqual(rubrica_enviada[0]['justificacion_conservada'], 'Justificación de descripcion.')
+        self.assertNotIn('nivel_conservado', rubrica_enviada[3])
+
+        detalle = Retroalimentacion.objects.get(numero_intento=2).detalle_ia
+        niveles = [(c['clave'], c['nivel'], c['conservado']) for c in detalle['rubrica']]
+        self.assertEqual(niveles, [
+            ('descripcion', 4, True), ('actores', 3, True), ('relevancia', 3, True),
+            ('emociones', 4, False), ('comprension', 2, True), ('prompts', 1, True),
+        ])
+        self.assertEqual(detalle['rubrica'][0]['justificacion'], 'Justificación de descripcion.')
+        self.assertEqual(detalle['rubrica'][3]['justificacion'], 'Nueva justificación de emociones.')
+        # 15 puntos del primero, con emociones de 2 a 4.
+        self.assertEqual(detalle['puntaje'], 17)
+
+    def test_el_segundo_impulso_mantiene_las_pistas_de_lo_que_no_cambio(self):
+        # Primer impulso: actores en nivel 3, con una pista.
+        primera = json.loads(respuesta_ia(niveles=NIVELES_TALLER_1))
+        primera['pistas'] = [{'paso': 'actores', 'criterio': 'actores', 'mensaje': '¿Qué rol tuvo cada participante?'}]
+        self.pedir(respuesta=json.dumps(primera))
+        self.cambiar(respuestas={**RESPUESTAS_TALLER_1, 'guiding-4': TEXTO + ' Sentí frustración.'})
+        # Segundo: la IA reevalúa emociones y no deja pistas.
+        segunda = json.loads(self.evaluacion_de({'emociones': 4}))
+        segunda['pistas'] = []
+
+        response, _ = self.pedir(respuesta=json.dumps(segunda))
+
+        pistas = response.data['retroalimentacion']['detalle_ia']['pistas']
+        self.assertEqual([(p['paso'], p['mensaje']) for p in pistas], [('actores', '¿Qué rol tuvo cada participante?')])
+
+    def test_un_impulso_del_formato_antiguo_no_se_conserva(self):
+        # Retroalimentación de prueba anterior a la rúbrica 1 a 4, mismo texto.
+        Retroalimentacion.objects.create(
+            reflexion=self.reflexion, numero_intento=1, propuesta_ia='Antiguo',
+            detalle_ia={'pistas': [], 'rubrica': [{'clave': 'descripcion', 'cumplido': True, 'puntos': 2}]},
+            relato={'descripcion': TEXTO, 'actores': TEXTO, 'relevancia': TEXTO, 'respuestas': RESPUESTAS_TALLER_1},
+        )
+        self.cambiar(intentos_usados=1)
+
+        response, llamar = self.pedir()
+
+        self.assertEqual(response.status_code, 201, response.data)
+        esquema = llamar.call_args.args[2]
+        self.assertEqual(len(esquema['properties']['criterios']['items']['properties']['criterio']['enum']), 6)
+
+    def test_otra_version_de_la_rubrica_reevalua_todo(self):
+        self.pedir()
+
+        # Mismo texto, pero la rúbrica cambió: no se rechaza ni se conserva nada.
+        with mock.patch('reflexIA_App.impulsos_ia.VERSION_RUBRICA', 2):
+            response, llamar = self.pedir()
+
+        self.assertEqual(response.status_code, 201, response.data)
+        detalle = Retroalimentacion.objects.get(numero_intento=2).detalle_ia
+        self.assertFalse(any(c['conservado'] for c in detalle['rubrica']))
+        self.assertEqual(detalle['version_rubrica'], 2)
 
 
 class LimitePorTiempoTests(ImpulsoTestCase):

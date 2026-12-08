@@ -11,6 +11,10 @@ con la misma clave donde se guarda cada respuesta: los campos del relato
 (`descripcion`, `actores`, `relevancia`) o `respuestas['guiding-N']`.
 Si cambian allá, hay que cambiarlas aquí.
 
+`preguntas_por_criterio` indica en qué preguntas se evidencia cada
+criterio. Es una propuesta del equipo que debe validar la profesora
+(docs/ia-impulso.md).
+
 La IA solo propone el nivel de cada criterio. La nota la calcula
 `nota_desde_puntaje`, y la oficial la pone siempre el profesor guía.
 """
@@ -19,6 +23,28 @@ from decimal import ROUND_HALF_UP, Decimal
 
 NIVELES = {1: 'Inicial', 2: 'Básico', 3: 'Competente', 4: 'Destacado'}
 NIVEL_MAXIMO = 4
+
+# Escala PROVISORIA, pendiente de que la valide la profesora: sus
+# instrumentos traen solo un indicador por criterio, sin texto para cada
+# nivel. Se toma el indicador como el nivel Competente (lo esperado), y el
+# Destacado como superarlo. Tomarlo como Destacado fue demasiado benevolente:
+# en la medición del 08-12-2026, respuestas de una oración que solo lo
+# enunciaban sacaron 4. Lo que separa el 3 del 2 es la evidencia del caso, no
+# el largo; lo que separa el 4 del 3 es el desarrollo.
+ESCALA_PROVISORIA = {
+    4: 'supera el indicador porque lo desarrolla: explica por qué y relaciona varios '
+       'elementos concretos del caso.',
+    3: 'cumple el indicador con al menos un elemento concreto del caso (un hecho, una '
+       'decisión o un dato del contexto).',
+    2: 'lo cumple en parte o lo menciona en forma general, sin elementos concretos del caso.',
+    1: 'no lo aborda.',
+}
+
+# Versión de los criterios, la escala de niveles y el mapa de preguntas.
+# Un impulso conserva los niveles del anterior solo si es de la misma
+# versión: súbela cuando cambie alguno de los tres, y las evaluaciones
+# vuelven a empezar desde cero (docs/ia-impulso.md).
+VERSION_RUBRICA = 1
 
 # Exigencia de la escala: con el 60 % del puntaje máximo se obtiene un 4,0.
 # Es la escala de las tablas de la profesora (talleres 1 a 3).
@@ -76,6 +102,15 @@ TALLERES = {
              'considerando factores contextuales, sociales y emocionales.'),
             PROMPTS,
         ),
+        # Preguntas donde se evidencia cada criterio; la primera es la principal.
+        'preguntas_por_criterio': {
+            'descripcion': ('descripcion',),
+            'actores': ('actores',),
+            'relevancia': ('relevancia',),
+            'emociones': ('guiding-4',),
+            'comprension': ('guiding-5', 'actores'),
+            'prompts': ('guiding-6',),
+        },
     },
     2: {
         'foco': (
@@ -137,6 +172,20 @@ TALLERES = {
              'Propone al menos una alternativa de mejora fundamentada, cuestionando sus propias '
              'creencias o supuestos pedagógicos.'),
         ),
+        'preguntas_por_criterio': {
+            'secuencia': ('guiding-6', 'guiding-5'),
+            'contexto': ('guiding-6', 'guiding-9'),
+            'causas': ('guiding-7', 'guiding-8'),
+            'causa_efecto': ('guiding-7', 'guiding-9'),
+            'factor_institucional': ('guiding-10',),
+            'impacto_aprendizaje': ('guiding-11',),
+            'planificado_ocurrido': ('guiding-4', 'guiding-5'),
+            # Ninguna pregunta lo pide directo: se apoya en las causas, las
+            # decisiones y el contexto.
+            'causas_diferencias': ('guiding-7', 'guiding-5', 'guiding-8', 'guiding-9'),
+            'decisiones': ('guiding-8',),
+            'mejora': ('guiding-13', 'guiding-12'),
+        },
     },
     3: {
         'foco': (
@@ -184,6 +233,15 @@ TALLERES = {
              'incidente.'),
             PROMPTS,
         ),
+        'preguntas_por_criterio': {
+            'seleccion_teorica': ('guiding-4', 'guiding-7'),
+            'teoria_practica': ('guiding-4', 'guiding-7'),
+            'analisis_reflexivo': ('guiding-4', 'guiding-8'),
+            'organizacion_mapa': ('guiding-4',),
+            'claridad_mapa': ('guiding-4',),
+            'aporte_pares': ('guiding-5', 'guiding-6', 'guiding-7', 'guiding-8'),
+            'prompts': ('guiding-9',),
+        },
     },
     4: {
         'foco': (
@@ -241,6 +299,23 @@ TALLERES = {
              'Formula compromisos concretos de mejora para su práctica futura.'),
             PROMPTS,
         ),
+        # La matriz (guiding-10) resume la propuesta: se revisa en casi todos.
+        'preguntas_por_criterio': {
+            'problema_solucion': ('guiding-6', 'guiding-4', 'guiding-10'),
+            'necesidades': ('guiding-6', 'guiding-5', 'guiding-10'),
+            'estrategias': ('guiding-6', 'guiding-10'),
+            'aplicables': ('guiding-6', 'guiding-10'),
+            'diversidad': ('guiding-6', 'guiding-10'),
+            'participacion': ('guiding-6', 'guiding-10'),
+            'indicadores': ('guiding-8', 'guiding-10'),
+            'evidencias': ('guiding-8', 'guiding-10'),
+            'teoria': ('guiding-7', 'guiding-10'),
+            'teoria_practica': ('guiding-7', 'guiding-10'),
+            'creencias': ('guiding-9',),
+            'aprendizajes': ('guiding-5', 'guiding-9'),
+            'compromisos': ('guiding-9', 'guiding-10'),
+            'prompts': ('guiding-11',),
+        },
     },
 }
 
@@ -248,6 +323,11 @@ TALLERES = {
 def taller_con_rubrica(numero):
     """Datos del taller (foco, preguntas y criterios), o None si no tiene rúbrica."""
     return TALLERES.get(numero)
+
+
+def preguntas_del_criterio(numero, criterio):
+    """Claves de las preguntas que evalúa el criterio; la primera es la principal."""
+    return TALLERES[numero]['preguntas_por_criterio'][criterio]
 
 
 def puntaje_maximo(numero):
@@ -270,6 +350,25 @@ def respuestas_del_taller(reflexion):
             texto = getattr(reflexion, clave)
         lista.append((clave, pregunta, guia, texto if isinstance(texto, str) else ''))
     return lista
+
+
+def normalizar(texto):
+    """
+    Texto para comparar versiones: sin espacios al inicio ni al final, y
+    cada grupo de espacios o saltos de línea convertido en un solo espacio.
+    """
+    return ' '.join(texto.split()) if isinstance(texto, str) else ''
+
+
+def textos_del_relato(relato, numero):
+    """{clave: texto} de las preguntas del taller en la copia guardada de un impulso."""
+    relato = relato if isinstance(relato, dict) else {}
+    extras = relato.get('respuestas') if isinstance(relato.get('respuestas'), dict) else {}
+    textos = {}
+    for clave, _, _ in TALLERES[numero]['preguntas']:
+        texto = extras.get(clave) if clave.startswith('guiding-') else relato.get(clave)
+        textos[clave] = texto if isinstance(texto, str) else ''
+    return textos
 
 
 def nota_desde_puntaje(puntaje, maximo):
