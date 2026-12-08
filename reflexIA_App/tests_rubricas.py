@@ -307,6 +307,38 @@ class ConservarNivelesTests(SimpleTestCase):
         )
         self.assertEqual(detalle['puntaje'], 22)
 
+    def test_un_criterio_conservado_sin_pista_recupera_las_anteriores(self):
+        # Como en la prueba en el navegador del 08-12-2026: la IA reevaluó un
+        # criterio y no dejó pistas para los conservados que seguían en 3.
+        conservados = {
+            clave: (4 if clave == 'contexto' else 3, 'Antes.')
+            for clave, _, _ in TALLERES[2]['criterios'] if clave not in ('causas', 'decisiones')
+        }
+        anteriores = [
+            {'paso': 'guiding-6', 'criterio': 'secuencia', 'mensaje': 'Secuencia 1'},
+            {'paso': 'guiding-5', 'criterio': 'secuencia', 'mensaje': 'Secuencia 2'},
+            {'paso': 'guiding-6', 'criterio': 'secuencia', 'mensaje': 'Secuencia 3'},
+            # Nivel 4: ya no necesita pista.
+            {'paso': 'guiding-9', 'criterio': 'contexto', 'mensaje': 'Contexto'},
+            # Tiene pista nueva: no se repite la anterior.
+            {'paso': 'guiding-13', 'criterio': 'mejora', 'mensaje': 'Mejora anterior'},
+        ]
+        datos = json.loads(respuesta(2, pistas=[
+            {'paso': 'guiding-13', 'criterio': 'mejora', 'mensaje': 'Mejora nueva'},
+        ]))
+        datos['criterios'] = [
+            {'criterio': clave, 'nivel': 3, 'justificacion': 'Nueva.'} for clave in ('causas', 'decisiones')
+        ]
+
+        pistas = validar_respuesta(json.dumps(datos), 2, conservados, anteriores)['detalle_ia']['pistas']
+
+        self.assertEqual(
+            [(p['id'], p['criterio'], p['mensaje']) for p in pistas],
+            [('guiding-13-1', 'mejora', 'Mejora nueva'),
+             ('guiding-6-2', 'secuencia', 'Secuencia 1'),
+             ('guiding-5-3', 'secuencia', 'Secuencia 2')],
+        )
+
     def test_validar_exige_los_criterios_no_conservados(self):
         conservados = {'secuencia': (2, 'Antes.')}
         datos = json.loads(respuesta(2, pistas=[]))

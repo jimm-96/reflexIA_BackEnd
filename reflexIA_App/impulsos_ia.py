@@ -131,7 +131,7 @@ Tu tarea:
    Exige solo lo que pide la descripción del criterio y la etapa del taller: no pidas elementos de etapas posteriores (por ejemplo, teoría o autores en los talleres 1 y 2, que todavía no teorizan).
    Si un criterio trae "nivel_conservado", sus respuestas no cambiaron desde el impulso anterior: no lo evalúes ni lo incluyas en "criterios", y toma ese nivel como dado al escribir las pistas, el comentario general y la justificación docente.
 2. Para cada criterio, escribe primero una justificación breve (máximo dos oraciones) para el profesor guía: qué hay y qué falta en el texto. Después asigna el nivel que corresponde a esa justificación según la escala.
-3. Escribe pistas para el estudiante sobre los criterios con nivel 1 a 3 (entre 2 y 8 pistas, como máximo {MAXIMO_PISTAS_POR_CRITERIO} por criterio; prioriza los de menor nivel). Cada pista es una pregunta abierta o una indicación general, dice en qué pregunta del formulario ("paso") trabajar y a qué criterio apunta. El paso debe ser una de las "preguntas" indicadas para ese criterio en la rúbrica.
+3. Escribe pistas para el estudiante sobre los criterios con nivel 1 a 3, también los de nivel conservado: si no los mejoró, sigue necesitando orientación (entre 2 y 8 pistas, como máximo {MAXIMO_PISTAS_POR_CRITERIO} por criterio; prioriza los de menor nivel). Cada pista es una pregunta abierta o una indicación general, dice en qué pregunta del formulario ("paso") trabajar y a qué criterio apunta. El paso debe ser una de las "preguntas" indicadas para ese criterio en la rúbrica.
 4. Escribe un comentario general para el estudiante (dos a cuatro oraciones): reconoce lo logrado y señala hacia dónde profundizar.
 5. Escribe una justificación docente (tres a cinco oraciones) con las principales fortalezas y debilidades, para el profesor guía.
 6. Revisa si en las respuestas quedan datos personales y lístalos en "datos_personales" (lista vacía si no hay).
@@ -268,7 +268,7 @@ def _texto(valor, largo):
     return valor if len(valor) <= largo else valor[: largo - 1].rstrip() + '…'
 
 
-def validar_respuesta(contenido, numero, conservados=None):
+def validar_respuesta(contenido, numero, conservados=None, pistas_anteriores=None):
     """
     Convierte la respuesta de la IA en el detalle que se guarda.
 
@@ -276,7 +276,8 @@ def validar_respuesta(contenido, numero, conservados=None):
     `conservados` (ni más ni menos); los conservados mantienen el nivel y la
     justificación del impulso anterior. Las pistas deben apuntar a criterios
     del taller: cada una queda en una pregunta de su criterio, con un máximo
-    por criterio.
+    por criterio. Un criterio conservado bajo el nivel máximo que quedó sin
+    pista recupera las de `pistas_anteriores`.
     """
     datos = leer_json(contenido)
     conservados = conservados or {}
@@ -328,6 +329,25 @@ def validar_respuesta(contenido, numero, conservados=None):
         })
     if movidas:
         logger.info('Se movieron %s pistas a una pregunta de su criterio.', movidas)
+
+    # Un criterio conservado bajo 4 sin pista nueva recupera las del impulso
+    # anterior: su respuesta no cambió, así que siguen sirviendo. Si no, el
+    # estudiante leería que no hay nada que profundizar.
+    for criterio, (nivel, _) in conservados.items():
+        if nivel == NIVEL_MAXIMO or por_criterio[criterio]:
+            continue
+        for pista in pistas_anteriores or []:
+            if pista['criterio'] != criterio or len(pistas) == MAXIMO_PISTAS:
+                continue
+            if por_criterio[criterio] == MAXIMO_PISTAS_POR_CRITERIO:
+                break
+            por_criterio[criterio] += 1
+            pistas.append({
+                'id': f'{pista["paso"]}-{len(pistas) + 1}',
+                'paso': pista['paso'],
+                'criterio': criterio,
+                'mensaje': pista['mensaje'],
+            })
 
     rubrica = [
         {
@@ -389,7 +409,18 @@ def evaluacion_anterior(retroalimentacion, numero):
     if set(niveles) != claves:
         return None
     textos = textos_del_relato(retroalimentacion.relato, numero)
-    return {'niveles': niveles, 'textos': {clave: normalizar(texto) for clave, texto in textos.items()}}
+    # Pistas del impulso anterior, para los criterios conservados que la IA
+    # deje sin pista nueva.
+    pistas = [
+        pista for pista in detalle.get('pistas') or []
+        if isinstance(pista, dict) and pista.get('criterio') in claves
+        and isinstance(pista.get('paso'), str) and isinstance(pista.get('mensaje'), str)
+    ]
+    return {
+        'niveles': niveles,
+        'textos': {clave: normalizar(texto) for clave, texto in textos.items()},
+        'pistas': pistas,
+    }
 
 
 def preguntas_cambiadas(anterior, respuestas):
@@ -447,7 +478,9 @@ def evaluar_taller(reflexion, respuestas, anterior=None):
     for _ in range(2):
         contenido, modelo = llamar_ia(mensajes, 'impulso', esquema, settings.IA_MODELOS)
         try:
-            resultado = validar_respuesta(contenido, numero, conservados)
+            resultado = validar_respuesta(
+                contenido, numero, conservados, anterior['pistas'] if anterior else None,
+            )
             datos_personales = validar_datos_personales(
                 leer_json(contenido).get('datos_personales'), textos,
             )

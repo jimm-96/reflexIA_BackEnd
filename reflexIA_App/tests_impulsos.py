@@ -378,6 +378,21 @@ class ConservarNivelesTests(ImpulsoTestCase):
         # 15 puntos del primero, con emociones de 2 a 4.
         self.assertEqual(detalle['puntaje'], 17)
 
+    def test_el_segundo_impulso_mantiene_las_pistas_de_lo_que_no_cambio(self):
+        # Primer impulso: actores en nivel 3, con una pista.
+        primera = json.loads(respuesta_ia(niveles=NIVELES_TALLER_1))
+        primera['pistas'] = [{'paso': 'actores', 'criterio': 'actores', 'mensaje': '¿Qué rol tuvo cada participante?'}]
+        self.pedir(respuesta=json.dumps(primera))
+        self.cambiar(respuestas={**RESPUESTAS_TALLER_1, 'guiding-4': TEXTO + ' Sentí frustración.'})
+        # Segundo: la IA reevalúa emociones y no deja pistas.
+        segunda = json.loads(self.evaluacion_de({'emociones': 4}))
+        segunda['pistas'] = []
+
+        response, _ = self.pedir(respuesta=json.dumps(segunda))
+
+        pistas = response.data['retroalimentacion']['detalle_ia']['pistas']
+        self.assertEqual([(p['paso'], p['mensaje']) for p in pistas], [('actores', '¿Qué rol tuvo cada participante?')])
+
     def test_un_impulso_del_formato_antiguo_no_se_conserva(self):
         # Retroalimentación de prueba anterior a la rúbrica 1 a 4, mismo texto.
         Retroalimentacion.objects.create(
