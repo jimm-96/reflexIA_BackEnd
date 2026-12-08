@@ -443,8 +443,10 @@ class LlamarALaIATests(SimpleTestCase):
 class PromptTests(SimpleTestCase):
     def test_las_instrucciones_traen_la_escala_provisoria(self):
         self.assertEqual(set(ESCALA_PROVISORIA), {1, 2, 3, 4})
-        self.assertIn('- 4 Destacado: cumple el indicador completo', INSTRUCCIONES)
-        self.assertIn('- 3 Competente: cumple lo esencial con al menos un elemento concreto del caso', INSTRUCCIONES)
+        # El 4 exige desarrollar el indicador, no solo enunciarlo.
+        self.assertIn('- 4 Destacado: cumple el indicador completo y lo desarrolla', INSTRUCCIONES)
+        self.assertIn('- 3 Competente: cumple el indicador con al menos un elemento concreto del caso', INSTRUCCIONES)
+        self.assertIn('lo enuncia sin explicarlo', INSTRUCCIONES)
         self.assertIn('- 2 Básico: lo menciona en forma general', INSTRUCCIONES)
         self.assertIn('- 1 Inicial: no lo aborda.', INSTRUCCIONES)
         # Evidencia y no largo: una regla de largo castigaría respuestas breves con datos.
