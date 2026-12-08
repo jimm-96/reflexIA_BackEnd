@@ -141,6 +141,7 @@ Regla de oro: reflexionar no es quejarse; el foco vuelve siempre a qué control 
 
 Tu tarea:
 1. Evalúa cada criterio de la rúbrica con un nivel: 1 Inicial, 2 Básico, 3 Competente o 4 Destacado. Básate solo en lo que el estudiante escribió. Si no hay evidencia de un criterio, asigna 1.
+   Exige solo lo que pide la descripción del criterio y la etapa del taller: no pidas elementos de etapas posteriores (por ejemplo, teoría o autores en los talleres 1 y 2, que todavía no teorizan).
 2. Para cada criterio, escribe una justificación breve (máximo dos oraciones) para el profesor guía: qué hay y qué falta en el texto.
 3. Escribe pistas para el estudiante sobre los criterios con nivel 1 a 3 (entre 2 y 8 pistas). Cada pista es una pregunta abierta o una indicación general, dice en qué pregunta del formulario ("paso") trabajar y a qué criterio apunta.
 4. Escribe un comentario general para el estudiante (dos a cuatro oraciones): reconoce lo logrado y señala hacia dónde profundizar.
