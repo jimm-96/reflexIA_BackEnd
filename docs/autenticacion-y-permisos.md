@@ -44,6 +44,7 @@ Sigue la matriz del frontend (`reflexIA/docs/especificacion/03-actores-y-permiso
 | `/api/usuarios/` (whitelist) | — | — | L C E |
 | `/api/estudiantes/` | — | L | — |
 | `/api/talleres/` | L | L C E | — |
+| `/api/talleres/<id>/revisar-datos/` | C (máximo 20 por hora) | — | — |
 | `/api/preguntas/` | L (solo activas, **sin** `es_correcta`) | L C E | — |
 | `/api/intentos-cuestionario/` | L C (solo los suyos) | L | — |
 | `/api/reflexiones/` | L C E (solo las suyas, **sin eliminar**) | L | — |

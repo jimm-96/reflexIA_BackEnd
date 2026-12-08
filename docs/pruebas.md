@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **308 pruebas en 12 archivos, todas pasan.**
+Al cierre de este documento: **332 pruebas en 13 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal, una función o la configuración del panel de administración, sin pasar por la API.
@@ -48,12 +48,13 @@ Al cierre de este documento: **308 pruebas en 12 archivos, todas pasan.**
 | [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (raíz, salud, login de la API navegable, CORS, HTTPS y backend de TiDB) | 17 | B-3, B-6 y B-7 |
 | [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 8 | B-5 |
-| [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso con IA: evaluación con la rúbrica, descuento y protección de los intentos | 30 | B-I2 y GAP-07 |
+| [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso con IA: evaluación con la rúbrica, datos personales, descuento y protección de los intentos | 32 | B-I2 y GAP-07 |
 | [`tests_rubricas.py`](#tests_rubricaspy-rúbricas-escala-de-notas-y-llamada-a-la-ia) | Escala de notas, rúbricas, respuesta de la IA, datos sensibles y llamada al proveedor | 21 | GAP-07 |
+| [`tests_datos_sensibles.py`](#tests_datos_sensiblespy-detección-de-datos-sensibles) | Detección de datos sensibles: reglas locales, revisión con IA, caché y `revisar-datos` | 22 | HU-05 y GAP-06 |
 | [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 12 | B-10 |
 | [`tests_calificacion.py`](#tests_calificacionpy-nota-del-cuestionario) | Regla de la nota del cuestionario | 9 | B-Q1 |
 | [`tests_rendir.py`](#tests_rendirpy-rendir-el-cuestionario) | Rendir el cuestionario: el servidor corrige y guarda el intento | 23 | B-Q1 |
-| **Total** | 84 unitarias y 224 de integración | **308** | |
+| **Total** | 92 unitarias y 240 de integración | **332** | |
 
 ---
 
@@ -659,7 +660,7 @@ Comando: `python manage.py test reflexIA_App.tests_datos_iniciales.LoaddataTests
 
 ## `tests_impulsos.py`: El Impulso y protección de intentos
 
-`POST /api/reflexiones/<id>/pedir-impulso/` y las reglas que impiden saltarse el límite de intentos. La IA se simula (`_llamar` de `impulsos_ia.py`): ninguna prueba llama a un proveedor real. **30 pruebas.** Tareas: B-I2 y GAP-07 ([docs/ia-impulso.md](./ia-impulso.md)).
+`POST /api/reflexiones/<id>/pedir-impulso/` y las reglas que impiden saltarse el límite de intentos. La IA se simula (`llamar_ia` en `impulsos_ia.py`): ninguna prueba llama a un proveedor real. **32 pruebas.** Tareas: B-I2 y GAP-07 ([docs/ia-impulso.md](./ia-impulso.md)).
 
 ```bash
 python manage.py test reflexIA_App.tests_impulsos
@@ -700,6 +701,15 @@ Comando: `python manage.py test reflexIA_App.tests_impulsos.IANoDisponibleTests`
 | `test_si_la_ia_no_responde_no_descuenta` | Integración | 503 `ia_no_disponible`, sin intento descontado ni impulso guardado. |
 | `test_reintenta_una_vez_si_la_respuesta_no_sirve` | Integración | Una respuesta inválida se pide de nuevo; la segunda se guarda. |
 | `test_dos_respuestas_que_no_sirven_no_descuentan` | Integración | Dos respuestas inválidas responden 503 y quedan en el log. |
+
+### `DatosPersonalesEnElImpulsoTests`
+
+La IA revisa, en la misma llamada, lo que las reglas no vieron. Comando: `python manage.py test reflexIA_App.tests_impulsos.DatosPersonalesEnElImpulsoTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_si_la_ia_encuentra_un_nombre_no_guarda_ni_descuenta` | Integración | 400 `datos_sensibles` con la pregunta y el fragmento tal como está en el texto; sin impulso ni intento gastado. |
+| `test_ignora_un_dato_que_no_esta_en_el_texto` | Integración | Un dato que la IA "vio" pero no está en el texto no bloquea: responde 201. |
 
 ### `LimitePorTiempoTests`
 
@@ -799,7 +809,7 @@ Comando: `python manage.py test reflexIA_App.tests_rubricas.LlamarALaIATests`
 | `test_todos_saturados_pide_volver_a_intentar` | Unitaria | Si todos responden 429, pide volver en un minuto. |
 | `test_una_clave_rechazada_no_prueba_otros_modelos` | Unitaria | Un 401 se informa como mala configuración. |
 | `test_sin_clave_no_llama` | Unitaria | Sin `IA_API_KEY` no sale ninguna petición. |
-| `test_pide_la_respuesta_con_el_esquema_del_taller` | Unitaria | Esquema estricto con los criterios del taller y niveles 1 a 4. |
+| `test_pide_la_respuesta_con_el_esquema_del_taller` | Unitaria | Esquema estricto con los criterios del taller, niveles 1 a 4 y la lista de datos personales. |
 | `test_formato_simple_para_otros_proveedores` | Unitaria | Con `json_object` y sin `reasoning_effort`. |
 
 ### `PromptTests`
@@ -809,6 +819,59 @@ Comando: `python manage.py test reflexIA_App.tests_rubricas.PromptTests`
 | Prueba | Tipo | Qué verifica |
 |---|---|---|
 | `test_separa_las_instrucciones_de_las_respuestas_del_estudiante` | Unitaria | El texto del estudiante va aparte de las instrucciones, que piden no obedecerlo. |
+
+---
+
+## `tests_datos_sensibles.py`: Detección de datos sensibles
+
+Las funciones de `datos_sensibles.py` y `POST /api/talleres/<id>/revisar-datos/`. La IA se simula: ninguna prueba sale a internet. **22 pruebas.** Tareas: HU-05 y GAP-06 ([docs/ia-impulso.md](./ia-impulso.md), sección 6).
+
+```bash
+python manage.py test reflexIA_App.tests_datos_sensibles
+```
+
+### `HallazgosLocalesTests`
+
+Comando: `python manage.py test reflexIA_App.tests_datos_sensibles.HallazgosLocalesTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_devuelve_el_dato_y_su_posicion` | Unitaria | El fragmento es solo el nombre, con su posición en el texto. |
+| `test_un_rut_es_otro_dato` | Unitaria | RUT, correo y teléfono son del tipo `otro`. |
+| `test_no_encuentra_nada_en_un_texto_anonimizado` | Unitaria | "Un estudiante de un colegio de La Serena" no se marca. |
+
+### `ValidarDatosPersonalesTests`
+
+Lo que se acepta de la IA. Comando: `python manage.py test reflexIA_App.tests_datos_sensibles.ValidarDatosPersonalesTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_ubica_cada_aparicion_tal_como_esta_en_el_texto` | Unitaria | Cada aparición, con las mayúsculas del texto y su posición. |
+| `test_si_esta_en_otra_respuesta_la_asigna_a_esa` | Unitaria | Corrige la pregunta si la IA se equivocó. |
+| `test_descarta_lo_que_no_esta_en_el_texto_o_es_demasiado_largo` | Unitaria | Lo inventado, lo vacío, lo largo y parte de una palabra no cuentan. |
+| `test_un_tipo_desconocido_queda_como_otro` | Unitaria | Solo los 4 tipos del frontend. |
+| `test_sin_lista_no_hay_datos_y_otro_formato_es_invalido` | Unitaria | Sin lista no hay datos; otro formato es una respuesta inválida. |
+
+### `RevisarDatosTests`
+
+Comando: `python manage.py test reflexIA_App.tests_datos_sensibles.RevisarDatosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_si_las_reglas_encuentran_algo_no_llama_a_la_ia` | Integración | `revision: reglas`, con la pregunta y el fragmento; la IA no se llama. |
+| `test_si_las_reglas_no_encuentran_nada_revisa_la_ia` | Integración | La IA marca "mikzulat" con su posición, usando los modelos de detección. |
+| `test_un_texto_limpio_no_tiene_hallazgos` | Integración | `revision: completa` sin hallazgos. |
+| `test_no_vuelve_a_enviar_una_respuesta_ya_revisada` | Integración | La segunda revisión sale de la caché. |
+| `test_recuerda_tambien_lo_que_encontro` | Integración | Lo encontrado también sale de la caché. |
+| `test_solo_envia_las_respuestas_que_cambiaron` | Integración | Solo la respuesta cambiada va a la IA. |
+| `test_no_envia_respuestas_vacias` | Integración | Las vacías no se envían; si no queda nada, no hay llamada. |
+| `test_si_la_ia_no_esta_disponible_queda_la_revision_local` | Integración | `revision: solo_reglas` con el aviso, sin bloquear. |
+| `test_si_la_ia_no_respondio_no_se_recuerda` | Integración | Un fallo no queda en la caché. |
+| `test_no_guarda_nada` | Integración | La revisión no crea reflexiones. |
+| `test_rechaza_claves_que_no_son_del_taller` | Integración | 400 que nombra la clave ajena. |
+| `test_rechaza_textos_vacios_o_demasiado_largos` | Integración | 400 sin textos o con más de 15.000 caracteres. |
+| `test_solo_el_estudiante_revisa` | Integración | Profesor y administrador reciben 403. |
+| `test_limita_las_revisiones_seguidas` | Integración | 429 con el mensaje en español. |
 
 ---
 
