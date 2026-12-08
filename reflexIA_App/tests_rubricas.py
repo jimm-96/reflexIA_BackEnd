@@ -159,6 +159,37 @@ class ValidarRespuestaTests(SimpleTestCase):
         self.assertEqual(len(pista['mensaje']), 600)
         self.assertTrue(pista['mensaje'].endswith('…'))
 
+    def test_mueve_la_pista_a_una_pregunta_de_su_criterio(self):
+        # Como en el intento 1 del Taller 2: una pista de causa_efecto en las
+        # decisiones (guiding-8) y otra en un paso que no existe.
+        pistas = [
+            {'paso': 'guiding-8', 'criterio': 'causa_efecto', 'mensaje': '¿Cómo se conecta la causa con el contexto?'},
+            {'paso': 'guiding-99', 'criterio': 'decisiones', 'mensaje': '¿Por qué tomaste esa decisión?'},
+            {'paso': 'guiding-9', 'criterio': 'causa_efecto', 'mensaje': '¿Qué del espacio influyó?'},
+        ]
+
+        with self.assertLogs('reflexIA_App.impulsos_ia', 'INFO') as registro:
+            resultado = validar_respuesta(respuesta(2, pistas=pistas), 2)
+
+        movidas = [(p['id'], p['paso'], p['criterio']) for p in resultado['detalle_ia']['pistas']]
+        self.assertEqual(movidas, [
+            ('guiding-7-1', 'guiding-7', 'causa_efecto'),
+            ('guiding-8-2', 'guiding-8', 'decisiones'),
+            # Ya estaba en una pregunta de su criterio: no se mueve.
+            ('guiding-9-3', 'guiding-9', 'causa_efecto'),
+        ])
+        self.assertIn('Se movieron 2 pistas', registro.output[0])
+
+    def test_deja_como_maximo_dos_pistas_por_criterio(self):
+        pistas = [
+            {'paso': 'guiding-7', 'criterio': 'causa_efecto', 'mensaje': f'Pregunta {n}'} for n in range(5)
+        ] + [{'paso': 'guiding-8', 'criterio': 'decisiones', 'mensaje': 'Otra'}]
+
+        resultado = validar_respuesta(respuesta(2, pistas=pistas), 2)
+
+        criterios = [p['criterio'] for p in resultado['detalle_ia']['pistas']]
+        self.assertEqual(criterios, ['causa_efecto', 'causa_efecto', 'decisiones'])
+
     def test_rechaza_respuestas_que_no_sirven(self):
         def con(**cambios):
             datos = json.loads(respuesta())
@@ -182,7 +213,6 @@ class ValidarRespuestaTests(SimpleTestCase):
             'nivel booleano': con(criterios=criterio(True)),
             'justificación vacía': con(criterios=lambda d: [
                 {**d['criterios'][0], 'justificacion': ' '}] + d['criterios'][1:]),
-            'pista en otro paso': con(pistas=[{'paso': 'guiding-13', 'criterio': 'actores', 'mensaje': 'x'}]),
             'pista sin criterio válido': con(pistas=[{'paso': 'actores', 'criterio': 'otro', 'mensaje': 'x'}]),
             'sin comentario general': con(comentario_general=''),
         }
@@ -338,3 +368,6 @@ class PromptTests(SimpleTestCase):
         contenido = json.loads(usuario['content'])
         self.assertEqual(contenido['respuestas_del_estudiante'][0]['respuesta'], texto)
         self.assertEqual(len(contenido['rubrica']), 6)
+        # Cada criterio dice en qué preguntas pueden ir sus pistas.
+        self.assertEqual(contenido['rubrica'][3]['criterio'], 'emociones')
+        self.assertEqual(contenido['rubrica'][3]['preguntas'], ['guiding-4'])

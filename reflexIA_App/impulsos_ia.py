@@ -14,6 +14,7 @@ La llamada al proveedor está en cliente_ia.py. Detalles en docs/ia-impulso.md.
 
 import json
 import logging
+from collections import Counter
 
 from django.conf import settings
 from rest_framework.exceptions import ValidationError
@@ -27,7 +28,15 @@ from .datos_sensibles import (
     mensaje_de_hallazgos,
     validar_datos_personales,
 )
-from .rubricas import NIVEL_MAXIMO, NIVELES, TALLERES, nota_desde_puntaje, puntaje_maximo, respuestas_del_taller
+from .rubricas import (
+    NIVEL_MAXIMO,
+    NIVELES,
+    TALLERES,
+    nota_desde_puntaje,
+    preguntas_del_criterio,
+    puntaje_maximo,
+    respuestas_del_taller,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +52,8 @@ LARGO_JUSTIFICACION = 600
 LARGO_COMENTARIO = 1500
 LARGO_JUSTIFICACION_DOCENTE = 2000
 MAXIMO_PISTAS = 15
+# Así las pistas no se concentran en un solo criterio.
+MAXIMO_PISTAS_POR_CRITERIO = 2
 
 
 # ─────────────────────────────────────────────
@@ -102,7 +113,7 @@ Tu tarea:
 1. Evalúa cada criterio de la rúbrica con un nivel: 1 Inicial, 2 Básico, 3 Competente o 4 Destacado. Básate solo en lo que el estudiante escribió. Si no hay evidencia de un criterio, asigna 1.
    Exige solo lo que pide la descripción del criterio y la etapa del taller: no pidas elementos de etapas posteriores (por ejemplo, teoría o autores en los talleres 1 y 2, que todavía no teorizan).
 2. Para cada criterio, escribe una justificación breve (máximo dos oraciones) para el profesor guía: qué hay y qué falta en el texto.
-3. Escribe pistas para el estudiante sobre los criterios con nivel 1 a 3 (entre 2 y 8 pistas). Cada pista es una pregunta abierta o una indicación general, dice en qué pregunta del formulario ("paso") trabajar y a qué criterio apunta.
+3. Escribe pistas para el estudiante sobre los criterios con nivel 1 a 3 (entre 2 y 8 pistas, como máximo {MAXIMO_PISTAS_POR_CRITERIO} por criterio; prioriza los de menor nivel). Cada pista es una pregunta abierta o una indicación general, dice en qué pregunta del formulario ("paso") trabajar y a qué criterio apunta. El paso debe ser una de las "preguntas" indicadas para ese criterio en la rúbrica.
 4. Escribe un comentario general para el estudiante (dos a cuatro oraciones): reconoce lo logrado y señala hacia dónde profundizar.
 5. Escribe una justificación docente (tres a cinco oraciones) con las principales fortalezas y debilidades, para el profesor guía.
 6. Revisa si en las respuestas quedan datos personales y lístalos en "datos_personales" (lista vacía si no hay).
@@ -127,7 +138,12 @@ def _mensajes(reflexion, respuestas):
             'foco': datos['foco'],
         },
         'rubrica': [
-            {'criterio': clave, 'nombre': nombre, 'descripcion': descripcion}
+            {
+                'criterio': clave,
+                'nombre': nombre,
+                'descripcion': descripcion,
+                'preguntas': list(preguntas_del_criterio(taller.numero, clave)),
+            }
             for clave, nombre, descripcion in datos['criterios']
         ],
         'respuestas_del_estudiante': [
@@ -201,13 +217,13 @@ def validar_respuesta(contenido, numero):
     Convierte la respuesta de la IA en el detalle que se guarda.
 
     Exige un nivel válido para cada criterio de la rúbrica (ni más ni menos)
-    y pistas sobre pasos y criterios del taller.
+    y pistas sobre criterios del taller. Cada pista queda en una pregunta de
+    su criterio, con un máximo por criterio.
     """
     datos = leer_json(contenido)
 
     taller = TALLERES[numero]
     nombres = {clave: nombre for clave, nombre, _ in taller['criterios']}
-    pasos = {clave for clave, _, _ in taller['preguntas']}
 
     evaluados = {}
     for item in datos.get('criterios') or []:
@@ -223,15 +239,31 @@ def validar_respuesta(contenido, numero):
         raise RespuestaInvalida('Faltan criterios por evaluar.')
 
     pistas = []
-    for item in (datos.get('pistas') or [])[:MAXIMO_PISTAS]:
-        if not isinstance(item, dict) or item.get('paso') not in pasos or item.get('criterio') not in nombres:
-            raise RespuestaInvalida('Una pista no tiene un paso o criterio válido.')
+    por_criterio = Counter()
+    movidas = 0
+    for item in datos.get('pistas') or []:
+        if not isinstance(item, dict) or item.get('criterio') not in nombres:
+            raise RespuestaInvalida('Una pista no tiene un criterio válido.')
+        criterio = item['criterio']
+        mensaje = _texto(item.get('mensaje'), LARGO_PISTA)
+        if len(pistas) == MAXIMO_PISTAS or por_criterio[criterio] == MAXIMO_PISTAS_POR_CRITERIO:
+            continue
+        # Una pista en una pregunta que no evalúa su criterio se mueve a la
+        # pregunta principal del criterio: así no se pierde la orientación.
+        preguntas = preguntas_del_criterio(numero, criterio)
+        paso = item.get('paso')
+        if paso not in preguntas:
+            paso = preguntas[0]
+            movidas += 1
+        por_criterio[criterio] += 1
         pistas.append({
-            'id': f'{item["paso"]}-{len(pistas) + 1}',
-            'paso': item['paso'],
-            'criterio': item['criterio'],
-            'mensaje': _texto(item.get('mensaje'), LARGO_PISTA),
+            'id': f'{paso}-{len(pistas) + 1}',
+            'paso': paso,
+            'criterio': criterio,
+            'mensaje': mensaje,
         })
+    if movidas:
+        logger.info('Se movieron %s pistas a una pregunta de su criterio.', movidas)
 
     rubrica = [
         {
