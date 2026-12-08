@@ -14,7 +14,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
 from .cliente_ia import IANoDisponible, RespuestaInvalida
-from .datos_sensibles import hallazgos_locales, validar_datos_personales
+from .datos_sensibles import QUE_ES_UN_DATO_PERSONAL, hallazgos_locales, validar_datos_personales
 from .models import Reflexion
 from .tests_permisos import PermisosTestCase
 from .views import LimiteRevisionesPorEstudiante
@@ -77,6 +77,31 @@ class ValidarDatosPersonalesTests(SimpleTestCase):
         ]
 
         self.assertEqual(validar_datos_personales(items, self.textos), [])
+
+    def test_permite_edades_y_cursos_aunque_la_ia_los_marque(self):
+        # Lo que marcó la IA en la medición del 08-12-2026 sobre un texto permitido.
+        texto = ('Suponía que participar es hablar, un niño del 5b participó harto, '
+                 'se ganó décimas en el colegio, él tiene 10 años.')
+        items = [
+            {'paso': 'guiding-12', 'fragmento': 'un niño del 5b', 'tipo': 'estudiante'},
+            {'paso': 'guiding-12', 'fragmento': 'él tiene 10 años', 'tipo': 'estudiante'},
+            {'paso': 'guiding-12', 'fragmento': 'un niño del 5b participó harto, se ganó décimas en '
+                                                'el colegio, él tiene 10 años', 'tipo': 'estudiante'},
+            {'paso': 'guiding-12', 'fragmento': '5° básico', 'tipo': 'otro'},
+        ]
+
+        self.assertEqual(validar_datos_personales(items, {'guiding-12': texto + ' Era 5° básico.'}), [])
+        # Y la IA recibe la regla.
+        self.assertIn('edades ("tiene 10 años")', QUE_ES_UN_DATO_PERSONAL)
+        self.assertIn('"5b"', QUE_ES_UN_DATO_PERSONAL)
+
+    def test_un_nombre_junto_a_un_curso_se_sigue_marcando(self):
+        texto = 'Después mikzulat del 5b no quiso trabajar.'
+        items = [{'paso': 'descripcion', 'fragmento': 'mikzulat del 5b', 'tipo': 'estudiante'}]
+
+        encontrado, = validar_datos_personales(items, {'descripcion': texto})
+
+        self.assertEqual(encontrado['fragmento'], 'mikzulat del 5b')
 
     def test_un_tipo_desconocido_queda_como_otro(self):
         encontrado, *_ = validar_datos_personales(
