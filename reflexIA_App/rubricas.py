@@ -11,6 +11,10 @@ con la misma clave donde se guarda cada respuesta: los campos del relato
 (`descripcion`, `actores`, `relevancia`) o `respuestas['guiding-N']`.
 Si cambian allá, hay que cambiarlas aquí.
 
+`preguntas_por_criterio` indica en qué preguntas se evidencia cada
+criterio. Es una propuesta del equipo que debe validar la profesora
+(docs/ia-impulso.md).
+
 La IA solo propone el nivel de cada criterio. La nota la calcula
 `nota_desde_puntaje`, y la oficial la pone siempre el profesor guía.
 """
@@ -76,6 +80,15 @@ TALLERES = {
              'considerando factores contextuales, sociales y emocionales.'),
             PROMPTS,
         ),
+        # Preguntas donde se evidencia cada criterio; la primera es la principal.
+        'preguntas_por_criterio': {
+            'descripcion': ('descripcion',),
+            'actores': ('actores',),
+            'relevancia': ('relevancia',),
+            'emociones': ('guiding-4',),
+            'comprension': ('guiding-5', 'actores'),
+            'prompts': ('guiding-6',),
+        },
     },
     2: {
         'foco': (
@@ -137,6 +150,20 @@ TALLERES = {
              'Propone al menos una alternativa de mejora fundamentada, cuestionando sus propias '
              'creencias o supuestos pedagógicos.'),
         ),
+        'preguntas_por_criterio': {
+            'secuencia': ('guiding-6', 'guiding-5'),
+            'contexto': ('guiding-6', 'guiding-9'),
+            'causas': ('guiding-7', 'guiding-8'),
+            'causa_efecto': ('guiding-7', 'guiding-9'),
+            'factor_institucional': ('guiding-10',),
+            'impacto_aprendizaje': ('guiding-11',),
+            'planificado_ocurrido': ('guiding-4', 'guiding-5'),
+            # Ninguna pregunta lo pide directo: se apoya en las causas, las
+            # decisiones y el contexto.
+            'causas_diferencias': ('guiding-7', 'guiding-5', 'guiding-8', 'guiding-9'),
+            'decisiones': ('guiding-8',),
+            'mejora': ('guiding-13', 'guiding-12'),
+        },
     },
     3: {
         'foco': (
@@ -184,6 +211,15 @@ TALLERES = {
              'incidente.'),
             PROMPTS,
         ),
+        'preguntas_por_criterio': {
+            'seleccion_teorica': ('guiding-4', 'guiding-7'),
+            'teoria_practica': ('guiding-4', 'guiding-7'),
+            'analisis_reflexivo': ('guiding-4', 'guiding-8'),
+            'organizacion_mapa': ('guiding-4',),
+            'claridad_mapa': ('guiding-4',),
+            'aporte_pares': ('guiding-5', 'guiding-6', 'guiding-7', 'guiding-8'),
+            'prompts': ('guiding-9',),
+        },
     },
     4: {
         'foco': (
@@ -241,6 +277,23 @@ TALLERES = {
              'Formula compromisos concretos de mejora para su práctica futura.'),
             PROMPTS,
         ),
+        # La matriz (guiding-10) resume la propuesta: se revisa en casi todos.
+        'preguntas_por_criterio': {
+            'problema_solucion': ('guiding-6', 'guiding-4', 'guiding-10'),
+            'necesidades': ('guiding-6', 'guiding-5', 'guiding-10'),
+            'estrategias': ('guiding-6', 'guiding-10'),
+            'aplicables': ('guiding-6', 'guiding-10'),
+            'diversidad': ('guiding-6', 'guiding-10'),
+            'participacion': ('guiding-6', 'guiding-10'),
+            'indicadores': ('guiding-8', 'guiding-10'),
+            'evidencias': ('guiding-8', 'guiding-10'),
+            'teoria': ('guiding-7', 'guiding-10'),
+            'teoria_practica': ('guiding-7', 'guiding-10'),
+            'creencias': ('guiding-9',),
+            'aprendizajes': ('guiding-5', 'guiding-9'),
+            'compromisos': ('guiding-9', 'guiding-10'),
+            'prompts': ('guiding-11',),
+        },
     },
 }
 
@@ -248,6 +301,11 @@ TALLERES = {
 def taller_con_rubrica(numero):
     """Datos del taller (foco, preguntas y criterios), o None si no tiene rúbrica."""
     return TALLERES.get(numero)
+
+
+def preguntas_del_criterio(numero, criterio):
+    """Claves de las preguntas que evalúa el criterio; la primera es la principal."""
+    return TALLERES[numero]['preguntas_por_criterio'][criterio]
 
 
 def puntaje_maximo(numero):

@@ -18,7 +18,13 @@ from django.test import SimpleTestCase, override_settings
 from .cliente_ia import IANoDisponible, RespuestaInvalida, cuerpo_peticion, llamar_ia
 from .datos_sensibles import datos_sensibles_en
 from .impulsos_ia import _esquema, _mensajes, validar_respuesta
-from .rubricas import TALLERES, nota_desde_puntaje, puntaje_maximo, respuestas_del_taller
+from .rubricas import (
+    TALLERES,
+    nota_desde_puntaje,
+    preguntas_del_criterio,
+    puntaje_maximo,
+    respuestas_del_taller,
+)
 
 # Tablas de puntaje a nota de los documentos de la profesora (imágenes de
 # "Taller 1", "Taller 2" y "Taller 3"). El índice es el puntaje.
@@ -87,6 +93,23 @@ class RubricasTests(SimpleTestCase):
                 # Mismas claves que el frontend (workshopForms.ts).
                 for paso in pasos:
                     self.assertRegex(paso, r'^(descripcion|actores|relevancia|guiding-\d+)$')
+
+    def test_cada_criterio_indica_preguntas_de_su_taller(self):
+        for numero, datos in TALLERES.items():
+            with self.subTest(taller=numero):
+                criterios = [clave for clave, _, _ in datos['criterios']]
+                pasos = [clave for clave, _, _ in datos['preguntas']]
+                mapa = datos['preguntas_por_criterio']
+                self.assertEqual(list(mapa), criterios)
+                for criterio in criterios:
+                    preguntas = preguntas_del_criterio(numero, criterio)
+                    self.assertTrue(preguntas, criterio)
+                    self.assertEqual(len(preguntas), len(set(preguntas)), criterio)
+                    self.assertTrue(set(preguntas) <= set(pasos), criterio)
+                # Toda pregunta se evalúa en algún criterio: si no, un cambio
+                # en ella no haría reevaluar nada.
+                evaluadas = {p for preguntas in mapa.values() for p in preguntas}
+                self.assertEqual(evaluadas, set(pasos))
 
     def test_los_talleres_1_3_y_4_evaluan_el_banco_de_prompts(self):
         for numero in (1, 3, 4):
