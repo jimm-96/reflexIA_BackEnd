@@ -793,7 +793,7 @@ Comando: `python manage.py test reflexIA_App.tests_rubricas.LlamarALaIATests`
 
 | Prueba | Tipo | Qué verifica |
 |---|---|---|
-| `test_usa_el_primer_modelo_si_responde` | Unitaria | URL y clave configuradas, con el primer modelo. |
+| `test_usa_el_primer_modelo_si_responde` | Unitaria | URL, clave y `User-Agent` propio (sin él, Groq responde 403), con el primer modelo. |
 | `test_si_el_primero_esta_saturado_prueba_el_siguiente` | Unitaria | Un 429 pasa al modelo de respaldo y queda en el log. |
 | `test_si_no_responde_a_tiempo_prueba_el_siguiente` | Unitaria | Igual con un tiempo agotado. |
 | `test_todos_saturados_pide_volver_a_intentar` | Unitaria | Si todos responden 429, pide volver en un minuto. |
