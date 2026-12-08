@@ -15,15 +15,9 @@ from unittest import mock
 
 from django.test import SimpleTestCase, override_settings
 
-from .impulsos_ia import (
-    IANoDisponible,
-    RespuestaInvalida,
-    _cuerpo,
-    _llamar,
-    _mensajes,
-    datos_sensibles_en,
-    validar_respuesta,
-)
+from .cliente_ia import IANoDisponible, RespuestaInvalida, cuerpo_peticion, llamar_ia
+from .datos_sensibles import datos_sensibles_en
+from .impulsos_ia import _esquema, _mensajes, validar_respuesta
 from .rubricas import TALLERES, nota_desde_puntaje, puntaje_maximo, respuestas_del_taller
 
 # Tablas de puntaje a nota de los documentos de la profesora (imágenes de
@@ -213,10 +207,12 @@ def error_http(codigo):
     return urllib.error.HTTPError('https://ia.test', codigo, 'Error', {}, None)
 
 
+MODELOS = ['modelo-principal', 'modelo-respaldo']
+
+
 @override_settings(
     IA_API_KEY='clave-de-prueba',
     IA_API_URL='https://ia.test/v1/chat/completions',
-    IA_MODELOS=['modelo-principal', 'modelo-respaldo'],
     IA_FORMATO_RESPUESTA='json_schema',
     IA_ESFUERZO_RAZONAMIENTO='low',
 )
@@ -224,12 +220,15 @@ class LlamarALaIATests(SimpleTestCase):
     def setUp(self):
         self.mensajes = [{'role': 'user', 'content': 'hola'}]
 
+    def llamar(self):
+        return llamar_ia(self.mensajes, 'impulso', {'type': 'object'}, MODELOS)
+
     def modelos_pedidos(self, urlopen):
         return [json.loads(c.args[0].data)['model'] for c in urlopen.call_args_list]
 
     def test_usa_el_primer_modelo_si_responde(self):
         with mock.patch('urllib.request.urlopen', return_value=respuesta_http('{}')) as urlopen:
-            contenido, modelo = _llamar(self.mensajes, 1)
+            contenido, modelo = self.llamar()
 
         self.assertEqual((contenido, modelo), ('{}', 'modelo-principal'))
         peticion = urlopen.call_args.args[0]
@@ -241,8 +240,8 @@ class LlamarALaIATests(SimpleTestCase):
     def test_si_el_primero_esta_saturado_prueba_el_siguiente(self):
         with mock.patch(
             'urllib.request.urlopen', side_effect=[error_http(429), respuesta_http('{}')],
-        ) as urlopen, self.assertLogs('reflexIA_App.impulsos_ia', 'WARNING') as registro:
-            _, modelo = _llamar(self.mensajes, 1)
+        ) as urlopen, self.assertLogs('reflexIA_App.cliente_ia', 'WARNING') as registro:
+            _, modelo = self.llamar()
 
         self.assertEqual(modelo, 'modelo-respaldo')
         self.assertEqual(self.modelos_pedidos(urlopen), ['modelo-principal', 'modelo-respaldo'])
@@ -251,22 +250,22 @@ class LlamarALaIATests(SimpleTestCase):
     def test_si_no_responde_a_tiempo_prueba_el_siguiente(self):
         with mock.patch(
             'urllib.request.urlopen', side_effect=[TimeoutError(), respuesta_http('{}')],
-        ), self.assertLogs('reflexIA_App.impulsos_ia', 'WARNING'):
-            _, modelo = _llamar(self.mensajes, 1)
+        ), self.assertLogs('reflexIA_App.cliente_ia', 'WARNING'):
+            _, modelo = self.llamar()
 
         self.assertEqual(modelo, 'modelo-respaldo')
 
     def test_todos_saturados_pide_volver_a_intentar(self):
         with mock.patch('urllib.request.urlopen', side_effect=[error_http(429), error_http(429)]), \
-                self.assertLogs('reflexIA_App.impulsos_ia', 'WARNING'):
+                self.assertLogs('reflexIA_App.cliente_ia', 'WARNING'):
             with self.assertRaisesMessage(IANoDisponible, 'Vuelve a intentarlo en un minuto'):
-                _llamar(self.mensajes, 1)
+                self.llamar()
 
     def test_una_clave_rechazada_no_prueba_otros_modelos(self):
         with mock.patch('urllib.request.urlopen', side_effect=[error_http(401)]) as urlopen, \
-                self.assertLogs('reflexIA_App.impulsos_ia', 'WARNING'):
+                self.assertLogs('reflexIA_App.cliente_ia', 'WARNING'):
             with self.assertRaisesMessage(IANoDisponible, 'no está bien configurada'):
-                _llamar(self.mensajes, 1)
+                self.llamar()
 
         self.assertEqual(urlopen.call_count, 1)
 
@@ -274,12 +273,12 @@ class LlamarALaIATests(SimpleTestCase):
     def test_sin_clave_no_llama(self):
         with mock.patch('urllib.request.urlopen') as urlopen:
             with self.assertRaisesMessage(IANoDisponible, 'IA_API_KEY'):
-                _llamar(self.mensajes, 1)
+                self.llamar()
 
         urlopen.assert_not_called()
 
     def test_pide_la_respuesta_con_el_esquema_del_taller(self):
-        cuerpo = _cuerpo('modelo-principal', self.mensajes, 2)
+        cuerpo = cuerpo_peticion('modelo-principal', self.mensajes, 'impulso', _esquema(2))
 
         formato = cuerpo['response_format']
         self.assertEqual(formato['type'], 'json_schema')
@@ -287,11 +286,14 @@ class LlamarALaIATests(SimpleTestCase):
         criterio = formato['json_schema']['schema']['properties']['criterios']['items']
         self.assertEqual(len(criterio['properties']['criterio']['enum']), 10)
         self.assertEqual(criterio['properties']['nivel']['enum'], [1, 2, 3, 4])
+        # En la misma respuesta, los datos personales que hayan quedado.
+        datos = formato['json_schema']['schema']['properties']['datos_personales']['items']
+        self.assertEqual(datos['properties']['tipo']['enum'], ['estudiante', 'docente', 'establecimiento', 'otro'])
         self.assertEqual(cuerpo['reasoning_effort'], 'low')
 
     @override_settings(IA_FORMATO_RESPUESTA='json_object', IA_ESFUERZO_RAZONAMIENTO='')
     def test_formato_simple_para_otros_proveedores(self):
-        cuerpo = _cuerpo('modelo-principal', self.mensajes, 1)
+        cuerpo = cuerpo_peticion('modelo-principal', self.mensajes, 'impulso', {'type': 'object'})
 
         self.assertEqual(cuerpo['response_format'], {'type': 'json_object'})
         self.assertNotIn('reasoning_effort', cuerpo)
