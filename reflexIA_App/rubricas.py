@@ -24,6 +24,18 @@ from decimal import ROUND_HALF_UP, Decimal
 NIVELES = {1: 'Inicial', 2: 'Básico', 3: 'Competente', 4: 'Destacado'}
 NIVEL_MAXIMO = 4
 
+# Escala PROVISORIA, pendiente de que la valide la profesora: sus
+# instrumentos traen solo un indicador por criterio, sin texto para cada
+# nivel. Se toma el indicador como el nivel Destacado. Lo que separa el 3
+# del 2 es la evidencia del caso, no el largo de la respuesta.
+ESCALA_PROVISORIA = {
+    4: 'cumple el indicador completo, con detalle y ejemplos concretos del caso.',
+    3: 'cumple lo esencial con al menos un elemento concreto del caso (un hecho, una '
+       'decisión o un dato del contexto), pero le falta una parte o profundidad.',
+    2: 'lo menciona en forma general o incompleta, sin elementos concretos del caso.',
+    1: 'no lo aborda.',
+}
+
 # Versión de los criterios, la escala de niveles y el mapa de preguntas.
 # Un impulso conserva los niveles del anterior solo si es de la misma
 # versión: súbela cuando cambie alguno de los tres, y las evaluaciones

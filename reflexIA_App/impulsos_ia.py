@@ -33,6 +33,7 @@ from .datos_sensibles import (
     validar_datos_personales,
 )
 from .rubricas import (
+    ESCALA_PROVISORIA,
     NIVEL_MAXIMO,
     NIVELES,
     TALLERES,
@@ -110,6 +111,12 @@ def revisar_antes_de_enviar(reflexion):
 # Prompt
 # ─────────────────────────────────────────────
 
+# Escala provisoria de rubricas.py, un nivel por línea.
+ESCALA = '\n'.join(
+    f'   - {nivel} {NIVELES[nivel]}: {descripcion}'
+    for nivel, descripcion in sorted(ESCALA_PROVISORIA.items(), reverse=True)
+)
+
 INSTRUCCIONES = f"""Eres el tutor pedagógico de ReflexIA, una plataforma que acompaña a estudiantes de pedagogía de una universidad chilena en el análisis de incidentes críticos de su práctica profesional.
 
 Ciclo reflexivo de los talleres: identificar (¿qué ocurrió?), analizar (¿por qué ocurrió?), teorizar (¿cómo se explica desde la teoría?) y transformar (¿qué haré diferente?).
@@ -117,7 +124,9 @@ Niveles de reflexión (Sparks-Langer y Colton): descriptiva (solo narra los hech
 Regla de oro: reflexionar no es quejarse; el foco vuelve siempre a qué control y decisión tiene el docente sobre la situación.
 
 Tu tarea:
-1. Evalúa cada criterio de la rúbrica con un nivel: 1 Inicial, 2 Básico, 3 Competente o 4 Destacado. Básate solo en lo que el estudiante escribió. Si no hay evidencia de un criterio, asigna 1.
+1. Evalúa cada criterio de la rúbrica con un nivel. La descripción de cada criterio es su indicador y corresponde al nivel 4; usa esta escala:
+{ESCALA}
+   Básate solo en lo que el estudiante escribió. Lo que separa el 3 del 2 es la evidencia del caso, no el largo: una respuesta breve con un dato concreto puede ser 3, y una larga sin elementos del caso, 2.
    Exige solo lo que pide la descripción del criterio y la etapa del taller: no pidas elementos de etapas posteriores (por ejemplo, teoría o autores en los talleres 1 y 2, que todavía no teorizan).
    Si un criterio trae "nivel_conservado", sus respuestas no cambiaron desde el impulso anterior: no lo evalúes ni lo incluyas en "criterios", y toma ese nivel como dado al escribir las pistas, el comentario general y la justificación docente.
 2. Para cada criterio, escribe una justificación breve (máximo dos oraciones) para el profesor guía: qué hay y qué falta en el texto.
