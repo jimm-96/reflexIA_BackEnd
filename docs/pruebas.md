@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **359 pruebas en 14 archivos, todas pasan.**
+Al cierre de este documento: **362 pruebas en 14 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal, una función o la configuración del panel de administración, sin pasar por la API.
@@ -48,14 +48,14 @@ Al cierre de este documento: **359 pruebas en 14 archivos, todas pasan.**
 | [`tests_configuracion.py`](#tests_configuracionpy-configuración-para-integrar-y-desplegar) | Configuración para integrar y desplegar (raíz, salud, login de la API navegable, CORS, HTTPS y backend de TiDB) | 17 | B-3, B-6 y B-7 |
 | [`tests.py`](#testspy-datos-y-validaciones) | Datos y validaciones de modelos, API y panel de administración | 38 | etapas 6 a 8, DEC-15, B-8 y B-I2 |
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 8 | B-5 |
-| [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso con IA: evaluación con la rúbrica, niveles conservados, datos personales, descuento y protección de los intentos | 37 | B-I2 y GAP-07 |
-| [`tests_rubricas.py`](#tests_rubricaspy-rúbricas-escala-de-notas-y-llamada-a-la-ia) | Escala de notas, rúbricas, preguntas de cada criterio, respuesta de la IA, niveles conservados, datos sensibles y llamada al proveedor | 34 | GAP-07 |
+| [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso con IA: evaluación con la rúbrica, niveles conservados, datos personales, descuento y protección de los intentos | 38 | B-I2 y GAP-07 |
+| [`tests_rubricas.py`](#tests_rubricaspy-rúbricas-escala-de-notas-y-llamada-a-la-ia) | Escala de notas, rúbricas, preguntas de cada criterio, respuesta de la IA, niveles conservados, datos sensibles y llamada al proveedor | 36 | GAP-07 |
 | [`tests_medicion.py`](#tests_medicionpy-comando-para-medir-el-impulso) | Comando `medir_impulsos` (con la IA simulada) | 7 | GAP-07 |
 | [`tests_datos_sensibles.py`](#tests_datos_sensiblespy-detección-de-datos-sensibles) | Detección de datos sensibles: reglas locales, revisión con IA, caché y `revisar-datos` | 24 | HU-05 y GAP-06 |
 | [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 12 | B-10 |
 | [`tests_calificacion.py`](#tests_calificacionpy-nota-del-cuestionario) | Regla de la nota del cuestionario | 9 | B-Q1 |
 | [`tests_rendir.py`](#tests_rendirpy-rendir-el-cuestionario) | Rendir el cuestionario: el servidor corrige y guarda el intento | 23 | B-Q1 |
-| **Total** | 114 unitarias y 245 de integración | **359** | |
+| **Total** | 116 unitarias y 246 de integración | **362** | |
 
 ---
 
@@ -661,7 +661,7 @@ Comando: `python manage.py test reflexIA_App.tests_datos_iniciales.LoaddataTests
 
 ## `tests_impulsos.py`: El Impulso y protección de intentos
 
-`POST /api/reflexiones/<id>/pedir-impulso/` y las reglas que impiden saltarse el límite de intentos. La IA se simula (`llamar_ia` en `impulsos_ia.py`): ninguna prueba llama a un proveedor real. **37 pruebas.** Tareas: B-I2 y GAP-07 ([docs/ia-impulso.md](./ia-impulso.md)).
+`POST /api/reflexiones/<id>/pedir-impulso/` y las reglas que impiden saltarse el límite de intentos. La IA se simula (`llamar_ia` en `impulsos_ia.py`): ninguna prueba llama a un proveedor real. **38 pruebas.** Tareas: B-I2 y GAP-07 ([docs/ia-impulso.md](./ia-impulso.md)).
 
 ```bash
 python manage.py test reflexIA_App.tests_impulsos
@@ -702,6 +702,7 @@ Desde el segundo impulso, solo se reevalúa lo que cambió. Comando: `python man
 | `test_sin_cambios_no_llama_a_la_ia_ni_descuenta` | Integración | El mismo texto otra vez responde 400 sin llamar a la IA ni gastar el intento. |
 | `test_los_espacios_y_saltos_de_linea_no_cuentan_como_cambio` | Integración | Espacios o saltos de línea extra también responden 400. |
 | `test_conserva_los_criterios_cuyas_respuestas_no_cambiaron` | Integración | Al cambiar solo guiding-4, la IA evalúa solo `emociones` y recibe los demás niveles como dados; el resto queda con `conservado: true` y su justificación. |
+| `test_el_segundo_impulso_mantiene_las_pistas_de_lo_que_no_cambio` | Integración | Si la IA no deja pistas, un criterio conservado en nivel 3 recupera la pista del impulso anterior. |
 | `test_un_impulso_del_formato_antiguo_no_se_conserva` | Integración | Un impulso de prueba sin `version_rubrica` no bloquea ni se conserva: se evalúa todo. |
 | `test_otra_version_de_la_rubrica_reevalua_todo` | Integración | Con otra `VERSION_RUBRICA`, el mismo texto se evalúa entero. |
 
@@ -764,7 +765,7 @@ Formas de saltarse el límite. Comando: `python manage.py test reflexIA_App.test
 
 ## `tests_rubricas.py`: Rúbricas, escala de notas y llamada a la IA
 
-Funciones de `rubricas.py` e `impulsos_ia.py`. Usan `SimpleTestCase`, sin base de datos, y simulan la red: ninguna prueba sale a internet. **34 pruebas.** Tarea: GAP-07.
+Funciones de `rubricas.py` e `impulsos_ia.py`. Usan `SimpleTestCase`, sin base de datos, y simulan la red: ninguna prueba sale a internet. **36 pruebas.** Tarea: GAP-07.
 
 ```bash
 python manage.py test reflexIA_App.tests_rubricas
@@ -801,6 +802,7 @@ Comando: `python manage.py test reflexIA_App.tests_rubricas.ValidarRespuestaTest
 | `test_acepta_json_entre_bloques_de_codigo` | Unitaria | Quita el bloque ` ```json ` si el modelo lo agrega. |
 | `test_corta_los_textos_demasiado_largos` | Unitaria | Una pista larga se corta a 600 caracteres con "…". |
 | `test_mueve_la_pista_a_una_pregunta_de_su_criterio` | Unitaria | Una pista en otra pregunta (o en un paso que no existe) pasa a la pregunta principal de su criterio. |
+| `test_cambia_las_claves_de_las_preguntas_por_su_titulo` | Unitaria | "guiding-4" en una pista o un comentario se cambia por el título de la pregunta. |
 | `test_deja_como_maximo_dos_pistas_por_criterio` | Unitaria | Las pistas que sobran de un criterio se descartan. |
 | `test_rechaza_respuestas_que_no_sirven` | Unitaria | 12 casos: sin JSON, criterios que faltan, sobran o se repiten, niveles fuera de 1 a 4, textos vacíos y pistas sobre criterios ajenos. |
 
@@ -815,6 +817,7 @@ Comando: `python manage.py test reflexIA_App.tests_rubricas.ConservarNivelesTest
 | `test_al_cambiar_las_causas_solo_se_reevaluan_sus_criterios` | Unitaria | El caso real del Taller 2: al reescribir guiding-7 se reevalúan solo `causas`, `causa_efecto` y `causas_diferencias`. |
 | `test_sin_impulso_anterior_no_conserva_nada` | Unitaria | El primer impulso evalúa todo. |
 | `test_validar_completa_la_rubrica_con_los_conservados` | Unitaria | Junta los niveles nuevos con los conservados e ignora un criterio conservado que la IA evaluó igual. |
+| `test_un_criterio_conservado_sin_pista_recupera_las_anteriores` | Unitaria | Recupera hasta 2 pistas anteriores por criterio conservado bajo 4 y sin pista nueva; no las repite si hay pista nueva ni si el criterio está en 4. |
 | `test_validar_exige_los_criterios_no_conservados` | Unitaria | Si falta uno de los que había que evaluar, la respuesta no sirve. |
 | `test_el_esquema_pide_solo_los_criterios_a_evaluar` | Unitaria | El esquema pide solo los criterios cambiados; las pistas pueden ir a cualquiera. |
 
@@ -848,7 +851,7 @@ Comando: `python manage.py test reflexIA_App.tests_rubricas.PromptTests`
 
 | Prueba | Tipo | Qué verifica |
 |---|---|---|
-| `test_las_instrucciones_traen_la_escala_provisoria` | Unitaria | Los 4 niveles de la escala provisoria y la regla de evidencia, no de largo. |
+| `test_las_instrucciones_traen_la_escala_provisoria` | Unitaria | El indicador como nivel 3, los 4 niveles de la escala provisoria y las reglas de evidencia y desarrollo, no de largo. |
 | `test_la_etapa_del_taller_vale_tambien_para_el_docente` | Unitaria | La regla de la etapa incluye la justificación docente; pide cuidar la ortografía. |
 | `test_la_justificacion_va_antes_del_nivel` | Unitaria | En el esquema, la justificación va antes del nivel. |
 | `test_separa_las_instrucciones_de_las_respuestas_del_estudiante` | Unitaria | El texto del estudiante va aparte de las instrucciones, que piden no obedecerlo; cada criterio dice sus preguntas. |
