@@ -55,6 +55,9 @@ IA_MODELOS = config(
     default='openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b',
     cast=Csv(),
 )
+# Modelos para revisar datos sensibles (POST /api/talleres/<id>/revisar-datos/).
+# Uno aparte, con su propio cupo diario, para no gastar el de los impulsos.
+IA_MODELOS_DETECCION = config('IA_MODELOS_DETECCION', default='openai/gpt-oss-20b', cast=Csv())
 # Segundos de espera por modelo (en la prueba real respondieron en 2 a 6 s).
 # Con tres modelos y un reintento, el peor caso (90 s) queda bajo el plazo
 # de 120 s de gunicorn en Render.
@@ -317,6 +320,8 @@ REST_FRAMEWORK = {
         # POST /api/reflexiones/<id>/pedir-impulso/: cada pedido llama a la
         # IA, y su plan gratuito tiene un cupo diario.
         'impulsos': '10/hour',
+        # POST /api/talleres/<id>/revisar-datos/: cada revisión puede llamar a la IA.
+        'revisar_datos': '20/hour',
     },
 }
 

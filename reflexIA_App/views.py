@@ -45,6 +45,7 @@ from .cuentas import (
     esta_activada,
     obtener_o_crear_cuenta,
 )
+from .datos_sensibles import revisar_textos
 from .impulsos_ia import evaluar_taller, revisar_antes_de_enviar
 from .models import (
     Evaluacion,
@@ -56,6 +57,7 @@ from .models import (
     Taller,
     UsuarioAutorizado,
 )
+from .rubricas import TALLERES
 from .permissions import (
     EsAdministrador,
     EsEstudiante,
@@ -78,6 +80,7 @@ from .serializers import (
     ReflexionSerializer,
     RendirCuestionarioSerializer,
     RetroalimentacionSerializer,
+    RevisarDatosSerializer,
     TallerSerializer,
     UsuarioAutorizadoSerializer,
 )
@@ -566,6 +569,12 @@ class EstudianteViewSet(ViewSetConRoles):
     roles_lectura = {PROFESOR}
 
 
+class LimiteRevisionesPorEstudiante(UserRateThrottle):
+    # 20 revisiones por hora por estudiante (settings.DEFAULT_THROTTLE_RATES):
+    # cada una puede llamar a la IA.
+    scope = 'revisar_datos'
+
+
 class TallerViewSet(ViewSetConRoles):
     # El estudiante consulta los talleres; el profesor guía define su
     # estructura, plazo e intentos (HU-06, HU-09).
@@ -574,6 +583,38 @@ class TallerViewSet(ViewSetConRoles):
     roles_lectura = {ESTUDIANTE, PROFESOR}
     roles_creacion = {PROFESOR}
     roles_edicion = {PROFESOR}
+
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path='revisar-datos',
+        permission_classes=[EstaEnWhitelist, EsEstudiante],
+        throttle_classes=[LimiteRevisionesPorEstudiante],
+    )
+    def revisar_datos(self, request, pk=None):
+        """
+        POST /api/talleres/<id>/revisar-datos/: busca datos sensibles en las
+        respuestas que el estudiante tiene en pantalla, sin guardarlas (HU-05).
+
+        Primero las reglas locales; si no encuentran nada, la IA. Responde
+        `revision` (reglas, completa o solo_reglas), `hallazgos` y `mensaje`.
+        Detalles en docs/ia-impulso.md.
+        """
+        taller = self.get_object()
+        if taller.numero not in TALLERES:
+            raise ValidationError('Este taller no tiene preguntas para revisar.')
+        serializer = RevisarDatosSerializer(data=request.data, context={'taller': taller})
+        serializer.is_valid(raise_exception=True)
+        return Response(revisar_textos(taller.numero, serializer.validated_data['textos']))
+
+    def throttled(self, request, wait):
+        # Solo `revisar-datos` tiene límite por tiempo en este ViewSet.
+        minutos = max(1, math.ceil((wait or 60) / 60))
+        unidad = 'minuto' if minutos == 1 else 'minutos'
+        raise Throttled(
+            wait,
+            detail=f'Revisaste demasiadas veces seguidas. Vuelve a intentarlo en {minutos} {unidad}.',
+        )
 
 
 class PreguntaTeoricaViewSet(ViewSetConRoles):
