@@ -47,7 +47,7 @@ Sigue la matriz del frontend (`reflexIA/docs/especificacion/03-actores-y-permiso
 | `/api/preguntas/` | L (solo activas, **sin** `es_correcta`) | L C E | — |
 | `/api/intentos-cuestionario/` | L C (solo los suyos) | L | — |
 | `/api/reflexiones/` | L C E (solo las suyas, **sin eliminar**) | L | — |
-| `/api/reflexiones/<id>/impulsos/` | C (solo las suyas) | — | — |
+| `/api/reflexiones/<id>/pedir-impulso/` | C (solo las suyas, máximo 10 por hora) | — | — |
 | `/api/retroalimentaciones/` | L (solo las de sus reflexiones) | L C E | — |
 | `/api/evaluaciones/` | L (solo las suyas) | L C E | — |
 | `/api/innovaciones/` | L (solo publicadas) | L C E | — |
