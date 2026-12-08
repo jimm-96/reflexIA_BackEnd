@@ -36,6 +36,8 @@ LARGO_JUSTIFICACION = 600
 LARGO_COMENTARIO = 1500
 LARGO_JUSTIFICACION_DOCENTE = 2000
 MAXIMO_PISTAS = 15
+# Nombre con que el backend se presenta ante el proveedor de IA.
+USER_AGENT = 'ReflexIA/1.0'
 
 
 class IANoDisponible(APIException):
@@ -261,6 +263,9 @@ def _llamar(mensajes, numero):
             headers={
                 'Authorization': f'Bearer {settings.IA_API_KEY}',
                 'Content-Type': 'application/json',
+                # Sin un nombre propio, el firewall de Groq (Cloudflare)
+                # rechaza el de Python ("Python-urllib") con 403, código 1010.
+                'User-Agent': USER_AGENT,
             },
             method='POST',
         )

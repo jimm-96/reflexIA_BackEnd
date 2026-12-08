@@ -235,6 +235,8 @@ class LlamarALaIATests(SimpleTestCase):
         peticion = urlopen.call_args.args[0]
         self.assertEqual(peticion.full_url, 'https://ia.test/v1/chat/completions')
         self.assertEqual(peticion.get_header('Authorization'), 'Bearer clave-de-prueba')
+        # Con el de Python por defecto, Groq responde 403 (código 1010).
+        self.assertEqual(peticion.get_header('User-agent'), 'ReflexIA/1.0')
 
     def test_si_el_primero_esta_saturado_prueba_el_siguiente(self):
         with mock.patch(
