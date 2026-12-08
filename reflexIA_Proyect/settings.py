@@ -67,6 +67,9 @@ IA_TIMEOUT = config('IA_TIMEOUT', default=15, cast=int)
 IA_FORMATO_RESPUESTA = config('IA_FORMATO_RESPUESTA', default='json_schema')
 # low, medium o high en modelos que razonan (gpt-oss). Vacío para no enviarlo.
 IA_ESFUERZO_RAZONAMIENTO = config('IA_ESFUERZO_RAZONAMIENTO', default='low')
+# Semilla para que el mismo texto dé respuestas más parecidas. Groq la
+# aplica "en lo posible", sin garantía. Vacío para no enviarla.
+IA_SEMILLA = config('IA_SEMILLA', default='42')
 
 # Render atiende HTTPS y reenvía a Django por HTTP: este encabezado indica
 # el protocolo original.

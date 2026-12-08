@@ -427,13 +427,17 @@ class LlamarALaIATests(SimpleTestCase):
         datos = formato['json_schema']['schema']['properties']['datos_personales']['items']
         self.assertEqual(datos['properties']['tipo']['enum'], ['estudiante', 'docente', 'establecimiento', 'otro'])
         self.assertEqual(cuerpo['reasoning_effort'], 'low')
+        # Semilla fija y la temperatura baja de siempre.
+        self.assertEqual(cuerpo['seed'], 42)
+        self.assertEqual(cuerpo['temperature'], 0.2)
 
-    @override_settings(IA_FORMATO_RESPUESTA='json_object', IA_ESFUERZO_RAZONAMIENTO='')
+    @override_settings(IA_FORMATO_RESPUESTA='json_object', IA_ESFUERZO_RAZONAMIENTO='', IA_SEMILLA='')
     def test_formato_simple_para_otros_proveedores(self):
         cuerpo = cuerpo_peticion('modelo-principal', self.mensajes, 'impulso', {'type': 'object'})
 
         self.assertEqual(cuerpo['response_format'], {'type': 'json_object'})
         self.assertNotIn('reasoning_effort', cuerpo)
+        self.assertNotIn('seed', cuerpo)
 
 
 class PromptTests(SimpleTestCase):

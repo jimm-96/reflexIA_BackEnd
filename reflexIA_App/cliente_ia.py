@@ -50,6 +50,9 @@ def cuerpo_peticion(modelo, mensajes, nombre, esquema):
     # Solo para modelos que razonan (gpt-oss en Groq): menos tokens y más rápido.
     if settings.IA_ESFUERZO_RAZONAMIENTO:
         cuerpo['reasoning_effort'] = settings.IA_ESFUERZO_RAZONAMIENTO
+    # Misma semilla en cada llamada: menos variación sobre el mismo texto.
+    if str(settings.IA_SEMILLA).strip():
+        cuerpo['seed'] = int(settings.IA_SEMILLA)
     return cuerpo
 
 
