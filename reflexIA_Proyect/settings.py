@@ -49,10 +49,16 @@ CSRF_TRUSTED_ORIGINS = config(
 IA_API_KEY = config('IA_API_KEY', default='')
 IA_API_URL = config('IA_API_URL', default='https://api.groq.com/openai/v1/chat/completions')
 # Modelos en orden: si uno está saturado o falla, se prueba el siguiente.
-IA_MODELOS = config('IA_MODELOS', default='openai/gpt-oss-120b,openai/gpt-oss-20b', cast=Csv())
-# Segundos de espera por modelo. Con dos modelos y un reintento, el peor
-# caso (80 s) queda bajo el plazo de 120 s de gunicorn en Render.
-IA_TIMEOUT = config('IA_TIMEOUT', default=20, cast=int)
+# Cada uno tiene su propio cupo diario en Groq (docs/ia-impulso.md).
+IA_MODELOS = config(
+    'IA_MODELOS',
+    default='openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b',
+    cast=Csv(),
+)
+# Segundos de espera por modelo (en la prueba real respondieron en 2 a 6 s).
+# Con tres modelos y un reintento, el peor caso (90 s) queda bajo el plazo
+# de 120 s de gunicorn en Render.
+IA_TIMEOUT = config('IA_TIMEOUT', default=15, cast=int)
 # json_schema (respuesta validada por el proveedor) o json_object, para
 # proveedores que no aceptan esquemas.
 IA_FORMATO_RESPUESTA = config('IA_FORMATO_RESPUESTA', default='json_schema')
