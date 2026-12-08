@@ -5,21 +5,28 @@ La IA propone un nivel del 1 al 4 por criterio y escribe orientaciones para
 el estudiante. La nota sugerida la calcula el backend con la escala de
 `rubricas.py`, y la oficial la pone siempre el profesor guía.
 
-El proveedor se elige con variables de entorno (`IA_API_URL`, `IA_API_KEY`,
-`IA_MODELOS`): cualquiera con la API de chat de OpenAI sirve (Groq,
-OpenRouter, Gemini). Detalles en docs/ia-impulso.md.
+En la misma llamada, la IA revisa si quedaron datos personales que las
+reglas locales no vieron (datos_sensibles.py): si los hay, el impulso no se
+guarda ni descuenta el intento.
+
+La llamada al proveedor está en cliente_ia.py. Detalles en docs/ia-impulso.md.
 """
 
 import json
 import logging
-import re
-import time
-import urllib.error
-import urllib.request
 
 from django.conf import settings
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import ValidationError
 
+from .cliente_ia import RespuestaInvalida, IANoDisponible, leer_json, llamar_ia
+from .datos_sensibles import (
+    QUE_ES_UN_DATO_PERSONAL,
+    DatosSensibles,
+    datos_sensibles_en,
+    esquema_datos_personales,
+    mensaje_de_hallazgos,
+    validar_datos_personales,
+)
 from .rubricas import NIVEL_MAXIMO, NIVELES, TALLERES, nota_desde_puntaje, puntaje_maximo, respuestas_del_taller
 
 logger = logging.getLogger(__name__)
@@ -36,54 +43,6 @@ LARGO_JUSTIFICACION = 600
 LARGO_COMENTARIO = 1500
 LARGO_JUSTIFICACION_DOCENTE = 2000
 MAXIMO_PISTAS = 15
-# Nombre con que el backend se presenta ante el proveedor de IA.
-USER_AGENT = 'ReflexIA/1.0'
-
-
-class IANoDisponible(APIException):
-    status_code = 503
-    default_code = 'ia_no_disponible'
-    default_detail = 'La IA no está disponible en este momento. No se descontó ningún intento.'
-
-
-class DatosSensibles(APIException):
-    status_code = 400
-    default_code = 'datos_sensibles'
-
-
-class RespuestaInvalida(Exception):
-    """La IA respondió, pero no con el formato pedido."""
-
-
-# ─────────────────────────────────────────────
-# Datos sensibles
-# ─────────────────────────────────────────────
-
-# Mismas reglas que src/services/localSensitiveDataService.ts del frontend,
-# para que el servidor no rechace algo que la pantalla dejó pasar.
-_NOMBRE = r'[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+){0,2}'
-REGLAS_DATOS_SENSIBLES = (
-    ('un RUT', re.compile(r'\b\d{1,2}(?:\.?\d{3}){2}-[\dkK]\b')),
-    ('un correo', re.compile(r'\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b')),
-    ('un teléfono', re.compile(r'\b(?:\+?56[\s.-]?)?9(?:[\s.-]?\d){8}\b')),
-    ('el nombre de un estudiante', re.compile(
-        r'\b(?:[eE]studiante|[aA]lumno|[aA]lumna)(?:\s+(?:llamado|llamada|de nombre))?\s+' + _NOMBRE
-    )),
-    ('el nombre de un docente', re.compile(
-        r'\b(?:[pP]rofesor|[pP]rofesora|[dD]ocente|[dD]irector|[dD]irectora)(?:\s+[gG]u[ií]a)?'
-        r'(?:\s+(?:llamado|llamada|de nombre))?\s+' + _NOMBRE
-    )),
-    ('el nombre de un establecimiento', re.compile(
-        r'\b(?:[cC]olegio|[eE]scuela|[lL]iceo|[jJ]ard[ií]n|[eE]stablecimiento)\s+'
-        r'[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+(?:(?:[dD]e|[dD]el|[lL]a|[lL]as|[lL]os|[yY])\s+)?'
-        r'[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+){0,3}'
-    )),
-)
-
-
-def datos_sensibles_en(texto):
-    """Tipos de datos personales que aparecen en el texto (lista vacía si no hay)."""
-    return [tipo for tipo, regla in REGLAS_DATOS_SENSIBLES if regla.search(texto or '')]
 
 
 # ─────────────────────────────────────────────
@@ -133,7 +92,7 @@ def revisar_antes_de_enviar(reflexion):
 # Prompt
 # ─────────────────────────────────────────────
 
-INSTRUCCIONES = """Eres el tutor pedagógico de ReflexIA, una plataforma que acompaña a estudiantes de pedagogía de una universidad chilena en el análisis de incidentes críticos de su práctica profesional.
+INSTRUCCIONES = f"""Eres el tutor pedagógico de ReflexIA, una plataforma que acompaña a estudiantes de pedagogía de una universidad chilena en el análisis de incidentes críticos de su práctica profesional.
 
 Ciclo reflexivo de los talleres: identificar (¿qué ocurrió?), analizar (¿por qué ocurrió?), teorizar (¿cómo se explica desde la teoría?) y transformar (¿qué haré diferente?).
 Niveles de reflexión (Sparks-Langer y Colton): descriptiva (solo narra los hechos), analítica (explica con principios, teorías, experiencia y aporte de pares) y crítica (analiza cómo sus decisiones afectan la equidad, el género, las emociones, el contexto de sus estudiantes y la sociedad).
@@ -146,6 +105,8 @@ Tu tarea:
 3. Escribe pistas para el estudiante sobre los criterios con nivel 1 a 3 (entre 2 y 8 pistas). Cada pista es una pregunta abierta o una indicación general, dice en qué pregunta del formulario ("paso") trabajar y a qué criterio apunta.
 4. Escribe un comentario general para el estudiante (dos a cuatro oraciones): reconoce lo logrado y señala hacia dónde profundizar.
 5. Escribe una justificación docente (tres a cinco oraciones) con las principales fortalezas y debilidades, para el profesor guía.
+6. Revisa si en las respuestas quedan datos personales y lístalos en "datos_personales" (lista vacía si no hay).
+{QUE_ES_UN_DATO_PERSONAL}
 
 Reglas:
 - Nunca redactes, completes ni corrijas el texto del estudiante, ni copies fragmentos de él en las pistas.
@@ -187,7 +148,7 @@ def _esquema(numero):
     return {
         'type': 'object',
         'additionalProperties': False,
-        'required': ['criterios', 'pistas', 'comentario_general', 'justificacion_docente'],
+        'required': ['criterios', 'pistas', 'comentario_general', 'justificacion_docente', 'datos_personales'],
         'properties': {
             'criterios': {
                 'type': 'array',
@@ -217,92 +178,9 @@ def _esquema(numero):
             },
             'comentario_general': {'type': 'string'},
             'justificacion_docente': {'type': 'string'},
+            'datos_personales': esquema_datos_personales(pasos),
         },
     }
-
-
-# ─────────────────────────────────────────────
-# Llamada a la IA
-# ─────────────────────────────────────────────
-
-
-def _cuerpo(modelo, mensajes, numero):
-    cuerpo = {
-        'model': modelo,
-        'messages': mensajes,
-        'temperature': 0.2,
-        'max_completion_tokens': 4000,
-    }
-    if settings.IA_FORMATO_RESPUESTA == 'json_schema':
-        cuerpo['response_format'] = {
-            'type': 'json_schema',
-            'json_schema': {'name': 'impulso', 'strict': True, 'schema': _esquema(numero)},
-        }
-    else:
-        cuerpo['response_format'] = {'type': 'json_object'}
-    # Solo para modelos que razonan (gpt-oss en Groq): menos tokens y más rápido.
-    if settings.IA_ESFUERZO_RAZONAMIENTO:
-        cuerpo['reasoning_effort'] = settings.IA_ESFUERZO_RAZONAMIENTO
-    return cuerpo
-
-
-def _llamar(mensajes, numero):
-    """
-    Pide la evaluación a los modelos de IA_MODELOS, en orden.
-
-    Si un modelo está saturado (429), falla (5xx) o no responde a tiempo,
-    prueba el siguiente. Devuelve (contenido, modelo).
-    """
-    if not settings.IA_API_KEY:
-        raise IANoDisponible('La IA no está configurada en el servidor (IA_API_KEY).')
-
-    saturada = False
-    for modelo in settings.IA_MODELOS:
-        peticion = urllib.request.Request(
-            settings.IA_API_URL,
-            data=json.dumps(_cuerpo(modelo, mensajes, numero)).encode('utf-8'),
-            headers={
-                'Authorization': f'Bearer {settings.IA_API_KEY}',
-                'Content-Type': 'application/json',
-                # Sin un nombre propio, el firewall de Groq (Cloudflare)
-                # rechaza el de Python ("Python-urllib") con 403, código 1010.
-                'User-Agent': USER_AGENT,
-            },
-            method='POST',
-        )
-        inicio = time.monotonic()
-        try:
-            with urllib.request.urlopen(peticion, timeout=settings.IA_TIMEOUT) as respuesta:
-                datos = json.loads(respuesta.read().decode('utf-8'))
-        except urllib.error.HTTPError as error:
-            logger.warning('La IA (%s) respondió %s', modelo, error.code)
-            if error.code in (401, 403):
-                raise IANoDisponible('La IA no está bien configurada en el servidor.') from error
-            saturada = saturada or error.code == 429
-            continue
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
-            logger.warning('La IA (%s) no respondió: %s', modelo, error)
-            continue
-
-        # Tokens usados: el plan gratuito limita los tokens por minuto y por día.
-        uso = datos.get('usage') if isinstance(datos, dict) else None
-        uso = uso if isinstance(uso, dict) else {}
-        logger.info(
-            'La IA (%s) respondió en %.1f s: %s tokens (%s de entrada, %s de salida)',
-            modelo, time.monotonic() - inicio,
-            uso.get('total_tokens'), uso.get('prompt_tokens'), uso.get('completion_tokens'),
-        )
-        try:
-            return datos['choices'][0]['message']['content'], modelo
-        except (KeyError, IndexError, TypeError) as error:
-            raise RespuestaInvalida('La respuesta no trae el mensaje del modelo.') from error
-
-    if saturada:
-        raise IANoDisponible(
-            'La IA está recibiendo muchas solicitudes. Vuelve a intentarlo en un minuto: '
-            'no se descontó ningún intento.'
-        )
-    raise IANoDisponible()
 
 
 # ─────────────────────────────────────────────
@@ -325,15 +203,7 @@ def validar_respuesta(contenido, numero):
     Exige un nivel válido para cada criterio de la rúbrica (ni más ni menos)
     y pistas sobre pasos y criterios del taller.
     """
-    texto = (contenido or '').strip()
-    if texto.startswith('```'):
-        texto = re.sub(r'^```(?:json)?\s*|\s*```$', '', texto)
-    try:
-        datos = json.loads(texto)
-    except (TypeError, json.JSONDecodeError) as error:
-        raise RespuestaInvalida('No es JSON.') from error
-    if not isinstance(datos, dict):
-        raise RespuestaInvalida('No es un objeto JSON.')
+    datos = leer_json(contenido)
 
     taller = TALLERES[numero]
     nombres = {clave: nombre for clave, nombre, _ in taller['criterios']}
@@ -396,17 +266,30 @@ def evaluar_taller(reflexion, respuestas):
     Evalúa el taller con la IA. Devuelve `comentario_general` y `detalle_ia`.
 
     Si la respuesta no tiene el formato pedido, lo intenta una vez más.
-    Lanza IANoDisponible si no se pudo.
+    Lanza IANoDisponible si no se pudo, y DatosSensibles si la IA encontró
+    datos personales que las reglas locales no vieron.
     """
     numero = reflexion.taller.numero
     mensajes = _mensajes(reflexion, respuestas)
+    textos = {clave: texto for clave, _, _, texto in respuestas}
     for _ in range(2):
-        contenido, modelo = _llamar(mensajes, numero)
+        contenido, modelo = llamar_ia(mensajes, 'impulso', _esquema(numero), settings.IA_MODELOS)
         try:
             resultado = validar_respuesta(contenido, numero)
+            datos_personales = validar_datos_personales(
+                leer_json(contenido).get('datos_personales'), textos,
+            )
         except RespuestaInvalida as error:
             logger.warning('Respuesta inválida de la IA (%s): %s', modelo, error)
             continue
+        if datos_personales:
+            # Sin los datos en el log: solo cuántos y en qué pregunta.
+            logger.info('La IA marcó %s datos personales al pedir el impulso en %s',
+                        len(datos_personales), sorted({h['paso'] for h in datos_personales}))
+            preguntas = {clave: pregunta for clave, pregunta, _, _ in respuestas}
+            raise DatosSensibles(
+                mensaje_de_hallazgos(datos_personales, preguntas, 'vuelve a pedir el impulso')
+            )
         resultado['detalle_ia']['modelo'] = modelo
         return resultado
     raise IANoDisponible(

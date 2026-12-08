@@ -39,7 +39,8 @@ from rest_framework.views import exception_handler
 from .authentication import SesionVencida
 from .bloqueo_login import CuentaBloqueada
 from .correos import AccesoRevocado, CorreoNoEnviado, CuentaYaActivada, EnlaceInvalido
-from .impulsos_ia import DatosSensibles, IANoDisponible
+from .cliente_ia import IANoDisponible
+from .datos_sensibles import DatosSensibles
 
 logger = logging.getLogger(__name__)
 

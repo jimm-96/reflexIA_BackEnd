@@ -45,6 +45,8 @@ reflexIA_BackEnd/
 │   ├── signals.py        # Crea y borra la cuenta de Django junto con la whitelist, y envía la invitación
 │   ├── correos.py        # Correos de contraseña (invitación y recuperación) por Brevo
 │   ├── cuentas.py        # Cuenta de Django de cada correo y si ya creó su contraseña
+│   ├── cliente_ia.py     # Llamada al proveedor de IA (Groq)
+│   ├── datos_sensibles.py # Detección de datos sensibles: reglas locales y revisión con IA
 │   ├── impulsos_ia.py    # El Impulso: evaluación con IA según la rúbrica
 │   ├── rubricas.py       # Rúbricas de los talleres y escala de notas
 │   ├── templates/correos/ # Textos de los correos (texto plano y HTML)
@@ -60,6 +62,7 @@ reflexIA_BackEnd/
 │   ├── tests_datos_iniciales.py # Pruebas de los fixtures
 │   ├── tests_impulsos.py # Pruebas de El Impulso y la protección de intentos
 │   ├── tests_rubricas.py # Pruebas de la escala de notas, las rúbricas y la llamada a la IA
+│   ├── tests_datos_sensibles.py # Pruebas de la detección de datos sensibles
 │   ├── tests_respuestas.py # Pruebas de las respuestas de los formularios (B-10)
 │   └── fixtures/         # Datos iniciales: talleres, preguntas e innovaciones
 ├── docs/                 # Documentación
@@ -119,7 +122,7 @@ python -c "from django.core.management.utils import get_random_secret_key as k; 
 
 `BREVO_API_KEY` es la clave para enviar los correos de contraseña. En local puede quedar vacía: los correos se muestran en la consola de `runserver`, con el enlace. Si se pone, se envían de verdad. Ver [docs/correo-brevo.md](./docs/correo-brevo.md).
 
-`IA_API_KEY` es la clave de la IA de "El Impulso" (por defecto, el plan gratuito de Groq). Sin ella, pedir un impulso responde `503` y no descuenta intentos; las pruebas no la necesitan. Ver [docs/ia-impulso.md](./docs/ia-impulso.md).
+`IA_API_KEY` es la clave de la IA de "El Impulso" y de la revisión de datos sensibles (por defecto, el plan gratuito de Groq). Sin ella, pedir un impulso responde `503` y no descuenta intentos, y la revisión de datos queda solo con las reglas locales; las pruebas no la necesitan. Ver [docs/ia-impulso.md](./docs/ia-impulso.md).
 
 ### 5. Crear la base de datos MySQL
 La base del proyecto es **MySQL 8.4**. Se prepara una sola vez por computador:
@@ -184,7 +187,7 @@ Las **preguntas reales** de la profesora tampoco van en el repositorio, que es p
 python manage.py test
 ```
 
-Catálogo de las 308 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
+Catálogo de las 332 pruebas, cómo correr un archivo, una clase o una prueba, y cómo escribir una nueva: [docs/pruebas.md](./docs/pruebas.md).
 
 ### 11. Crear cuentas para probar cada rol
 La API exige iniciar sesión. Para probarla con un rol de ReflexIA:
@@ -366,6 +369,7 @@ Los cuatro talleres de la práctica, con su plazo y su límite de intentos (HU-0
 | GET | `/api/talleres/<id>/` | Muestra un taller |
 | PUT / PATCH | `/api/talleres/<id>/` | Modifica un taller (por ejemplo, su plazo o sus intentos) |
 | DELETE | `/api/talleres/<id>/` | Elimina un taller |
+| POST | `/api/talleres/<id>/revisar-datos/` | Busca datos sensibles en las respuestas que el estudiante tiene en pantalla, sin guardarlas (solo estudiantes) |
 
 * **Payload esperado (JSON):**
   ```json
@@ -381,6 +385,8 @@ Los cuatro talleres de la práctica, con su plazo y su límite de intentos (HU-0
   ```
 * **Opcionales:** `fecha_limite` (por defecto sin plazo) e `intentos_maximos` (por defecto 3).
 * **Validaciones:** `numero` es único y va de 1 a 4; `intentos_maximos` va de 1 a 3; `fecha_limite` debe ser una fecha real en formato `AAAA-MM-DD`. Si no se cumple, la API responde `400 Bad Request` con el motivo.
+
+**Revisar datos sensibles (`POST /api/talleres/<id>/revisar-datos/`).** Para el botón "Detectar datos sensibles": recibe `{"textos": {"descripcion": "...", "guiding-4": "..."}}` con las claves de las preguntas del taller. Primero aplica las reglas locales; si no encuentran nada, revisa la IA, que atrapa nombres sueltos ("mikzulat no quiso trabajar"). Una respuesta ya revisada no se vuelve a enviar a la IA. Responde `revision` (`reglas`, `completa` o `solo_reglas` si la IA no estaba disponible), `hallazgos` (pregunta, fragmento, tipo y posición) y `mensaje`. Máximo 20 por hora. Detalles en [docs/ia-impulso.md](./docs/ia-impulso.md).
 
 ### 3. Recurso: Preguntas teóricas (`/api/preguntas/`)
 

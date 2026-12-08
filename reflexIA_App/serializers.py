@@ -3,6 +3,8 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
 from .cuentas import cuenta_de, esta_activada
+from .impulsos_ia import MAXIMO_CARACTERES
+from .rubricas import TALLERES
 from .models import (
     Alternativa,
     Evaluacion,
@@ -349,6 +351,36 @@ class RevisionDocenteSerializer(serializers.Serializer):
 
     pistas = PistaSerializer(many=True, max_length=30)
     notas_calificacion = serializers.CharField(max_length=2000, required=False, allow_blank=True)
+
+
+class RevisarDatosSerializer(serializers.Serializer):
+    """
+    Petición de POST /api/talleres/<id>/revisar-datos/: las respuestas que
+    el estudiante tiene en pantalla, sin guardarlas.
+
+    `textos` es {paso: texto}, con las claves de las preguntas del taller
+    (campos del relato o `guiding-N`, como en `respuestas`).
+    """
+
+    textos = serializers.DictField(
+        child=serializers.CharField(allow_blank=True, trim_whitespace=False, max_length=12000),
+        allow_empty=False,
+    )
+
+    def validate_textos(self, textos):
+        taller = self.context['taller']
+        pasos = {clave for clave, _, _ in TALLERES[taller.numero]['preguntas']}
+        ajenas = sorted(set(textos) - pasos)
+        if ajenas:
+            raise serializers.ValidationError(
+                f'Estas claves no son preguntas del Taller {taller.numero}: {", ".join(ajenas)}.'
+            )
+        total = sum(len(texto) for texto in textos.values())
+        if total > MAXIMO_CARACTERES:
+            raise serializers.ValidationError(
+                f'Las respuestas suman {total} caracteres y se revisan hasta {MAXIMO_CARACTERES}.'
+            )
+        return textos
 
 
 class RetroalimentacionSerializer(serializers.ModelSerializer):

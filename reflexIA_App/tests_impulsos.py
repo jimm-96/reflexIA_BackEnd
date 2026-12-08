@@ -13,7 +13,7 @@ from unittest import mock
 
 from django.core.cache import cache
 
-from .impulsos_ia import IANoDisponible
+from .cliente_ia import IANoDisponible
 from .models import Reflexion, Retroalimentacion, Taller
 from .rubricas import TALLERES
 from .tests_permisos import PermisosTestCase
@@ -42,6 +42,7 @@ def respuesta_ia(numero=1, niveles=None, **cambios):
         }],
         'comentario_general': 'Tu relato es claro; profundiza en las emociones.',
         'justificacion_docente': 'Buena descripción, análisis emocional incipiente.',
+        'datos_personales': [],
     }
     datos.update(cambios)
     return json.dumps(datos, ensure_ascii=False)
@@ -67,7 +68,7 @@ class ImpulsoTestCase(PermisosTestCase):
         cliente = self.cliente(usuario or self.estudiante)
         contenido = respuesta or respuesta_ia(niveles=NIVELES_TALLER_1)
         with mock.patch(
-            'reflexIA_App.impulsos_ia._llamar', return_value=(contenido, 'modelo-de-prueba'),
+            'reflexIA_App.impulsos_ia.llamar_ia', return_value=(contenido, 'modelo-de-prueba'),
         ) as llamar:
             response = cliente.post(
                 self.endpoint, datos or {'confirmo_anonimizacion': True}, format='json',
@@ -155,8 +156,9 @@ class PedirImpulsoTests(ImpulsoTestCase):
         self.assertEqual(len(detalle['rubrica']), 10)
         self.assertEqual(detalle['nota_sugerida'], 7.0)
         # La IA recibe las preguntas del taller con las respuestas.
-        mensajes, numero = llamar.call_args.args
-        self.assertEqual(numero, 2)
+        mensajes, nombre, esquema, modelos = llamar.call_args.args
+        self.assertEqual(nombre, 'impulso')
+        self.assertEqual(len(esquema['properties']['criterios']['items']['properties']['criterio']['enum']), 10)
         contenido = json.loads(mensajes[1]['content'])
         self.assertEqual(contenido['taller']['objetivo'], 'Analizar el incidente')
         self.assertEqual(len(contenido['rubrica']), 10)
@@ -236,7 +238,7 @@ class AntesDeLlamarALaIATests(ImpulsoTestCase):
 class IANoDisponibleTests(ImpulsoTestCase):
     def test_si_la_ia_no_responde_no_descuenta(self):
         with mock.patch(
-            'reflexIA_App.impulsos_ia._llamar',
+            'reflexIA_App.impulsos_ia.llamar_ia',
             side_effect=IANoDisponible('La IA está recibiendo muchas solicitudes.'),
         ):
             response = self.cliente(self.estudiante).post(
@@ -251,7 +253,7 @@ class IANoDisponibleTests(ImpulsoTestCase):
     def test_reintenta_una_vez_si_la_respuesta_no_sirve(self):
         valida = (respuesta_ia(niveles=NIVELES_TALLER_1), 'modelo-de-prueba')
         with mock.patch(
-            'reflexIA_App.impulsos_ia._llamar', side_effect=[('esto no es JSON', 'm'), valida],
+            'reflexIA_App.impulsos_ia.llamar_ia', side_effect=[('esto no es JSON', 'm'), valida],
         ) as llamar, self.assertLogs('reflexIA_App.impulsos_ia', 'WARNING'):
             response = self.cliente(self.estudiante).post(
                 self.endpoint, {'confirmo_anonimizacion': True}, format='json',
@@ -275,6 +277,37 @@ class IANoDisponibleTests(ImpulsoTestCase):
         self.assertIn('formato inesperado', response.data['mensaje'])
         self.assertEqual(llamar.call_count, 2)
         self.assertEqual(self.intentos_usados(), 0)
+
+
+class DatosPersonalesEnElImpulsoTests(ImpulsoTestCase):
+    """La IA revisa, en la misma llamada, lo que las reglas locales no vieron."""
+
+    def test_si_la_ia_encuentra_un_nombre_no_guarda_ni_descuenta(self):
+        self.reflexion.descripcion = TEXTO + ' Después mikzulat se negó a trabajar.'
+        self.reflexion.save()
+        respuesta = respuesta_ia(niveles=NIVELES_TALLER_1, datos_personales=[
+            {'paso': 'descripcion', 'fragmento': 'Mikzulat', 'tipo': 'estudiante'},
+        ])
+
+        response, _ = self.pedir(respuesta=respuesta)
+
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(response.data['error'], 'datos_sensibles')
+        self.assertIn('"¿Qué ocurrió?"', response.data['mensaje'])
+        # El fragmento se muestra tal como está en el texto.
+        self.assertIn('("mikzulat")', response.data['mensaje'])
+        self.assertEqual(self.intentos_usados(), 0)
+        self.assertFalse(Retroalimentacion.objects.exists())
+
+    def test_ignora_un_dato_que_no_esta_en_el_texto(self):
+        respuesta = respuesta_ia(niveles=NIVELES_TALLER_1, datos_personales=[
+            {'paso': 'descripcion', 'fragmento': 'Mikzulat', 'tipo': 'estudiante'},
+        ])
+
+        response, _ = self.pedir(respuesta=respuesta)
+
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(self.intentos_usados(), 1)
 
 
 class LimitePorTiempoTests(ImpulsoTestCase):
