@@ -143,7 +143,7 @@ En el frontend hay dos botones: **"Detectar datos sensibles"** y, cuando no qued
 ```
 
 1. **Reglas locales** (las mismas del frontend): RUT, correos, teléfonos y nombres después de palabras clave ("el estudiante Juan", "Colegio San Andrés"). Si encuentran algo, responden sin llamar a la IA: el estudiante corrige primero.
-2. **Si las reglas no encuentran nada, revisa la IA**, que atrapa nombres sueltos, en minúscula o poco comunes, y apodos. Se le indica no marcar autores citados (Schön, Perrenoud), herramientas (ChatGPT), roles ("la profesora mentora"), cursos ni ciudades.
+2. **Si las reglas no encuentran nada, revisa la IA**, que atrapa nombres sueltos, en minúscula o poco comunes, y apodos. Se le indica no marcar autores citados (Schön, Perrenoud), herramientas (ChatGPT), roles ("la profesora mentora"), descripciones sin nombre ("un niño"), edades ("tiene 10 años"), cursos ("5° básico", "5b") ni ciudades. Edades y cursos se permiten como contexto (AI_GUIDELINES del frontend, §8): si la IA igual los marca, o marca una oración completa (más de 8 palabras), el backend lo descarta. Pasó en una medición del 08-12-2026: bloqueó "un niño del 5b… él tiene 10 años" como nombre de un estudiante.
 3. **Cada respuesta va a la IA una sola vez:** el resultado queda en la caché del servidor (24 horas) según el texto. Si el estudiante revisa otra vez, solo van las respuestas que cambió.
 4. **Si la IA no está disponible**, la revisión queda solo con las reglas y se avisa; no bloquea al estudiante.
 
