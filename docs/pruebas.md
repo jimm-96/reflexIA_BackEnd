@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **332 pruebas en 13 archivos, todas pasan.**
+Al cierre de este documento: **334 pruebas en 13 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal, una función o la configuración del panel de administración, sin pasar por la API.
@@ -50,11 +50,11 @@ Al cierre de este documento: **332 pruebas en 13 archivos, todas pasan.**
 | [`tests_datos_iniciales.py`](#tests_datos_inicialespy-datos-iniciales) | Datos iniciales (fixtures de talleres y preguntas) | 8 | B-5 |
 | [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso con IA: evaluación con la rúbrica, datos personales, descuento y protección de los intentos | 32 | B-I2 y GAP-07 |
 | [`tests_rubricas.py`](#tests_rubricaspy-rúbricas-escala-de-notas-y-llamada-a-la-ia) | Escala de notas, rúbricas, respuesta de la IA, datos sensibles y llamada al proveedor | 21 | GAP-07 |
-| [`tests_datos_sensibles.py`](#tests_datos_sensiblespy-detección-de-datos-sensibles) | Detección de datos sensibles: reglas locales, revisión con IA, caché y `revisar-datos` | 22 | HU-05 y GAP-06 |
+| [`tests_datos_sensibles.py`](#tests_datos_sensiblespy-detección-de-datos-sensibles) | Detección de datos sensibles: reglas locales, revisión con IA, caché y `revisar-datos` | 24 | HU-05 y GAP-06 |
 | [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 12 | B-10 |
 | [`tests_calificacion.py`](#tests_calificacionpy-nota-del-cuestionario) | Regla de la nota del cuestionario | 9 | B-Q1 |
 | [`tests_rendir.py`](#tests_rendirpy-rendir-el-cuestionario) | Rendir el cuestionario: el servidor corrige y guarda el intento | 23 | B-Q1 |
-| **Total** | 92 unitarias y 240 de integración | **332** | |
+| **Total** | 94 unitarias y 240 de integración | **334** | |
 
 ---
 
@@ -824,7 +824,7 @@ Comando: `python manage.py test reflexIA_App.tests_rubricas.PromptTests`
 
 ## `tests_datos_sensibles.py`: Detección de datos sensibles
 
-Las funciones de `datos_sensibles.py` y `POST /api/talleres/<id>/revisar-datos/`. La IA se simula: ninguna prueba sale a internet. **22 pruebas.** Tareas: HU-05 y GAP-06 ([docs/ia-impulso.md](./ia-impulso.md), sección 6).
+Las funciones de `datos_sensibles.py` y `POST /api/talleres/<id>/revisar-datos/`. La IA se simula: ninguna prueba sale a internet. **24 pruebas.** Tareas: HU-05 y GAP-06 ([docs/ia-impulso.md](./ia-impulso.md), sección 6).
 
 ```bash
 python manage.py test reflexIA_App.tests_datos_sensibles
@@ -849,6 +849,8 @@ Lo que se acepta de la IA. Comando: `python manage.py test reflexIA_App.tests_da
 | `test_ubica_cada_aparicion_tal_como_esta_en_el_texto` | Unitaria | Cada aparición, con las mayúsculas del texto y su posición. |
 | `test_si_esta_en_otra_respuesta_la_asigna_a_esa` | Unitaria | Corrige la pregunta si la IA se equivocó. |
 | `test_descarta_lo_que_no_esta_en_el_texto_o_es_demasiado_largo` | Unitaria | Lo inventado, lo vacío, lo largo y parte de una palabra no cuentan. |
+| `test_permite_edades_y_cursos_aunque_la_ia_los_marque` | Unitaria | "un niño del 5b", "él tiene 10 años", "5° básico" o una oración completa se descartan; la IA recibe la regla. |
+| `test_un_nombre_junto_a_un_curso_se_sigue_marcando` | Unitaria | "mikzulat del 5b" sí se marca. |
 | `test_un_tipo_desconocido_queda_como_otro` | Unitaria | Solo los 4 tipos del frontend. |
 | `test_sin_lista_no_hay_datos_y_otro_formato_es_invalido` | Unitaria | Sin lista no hay datos; otro formato es una respuesta inválida. |
 

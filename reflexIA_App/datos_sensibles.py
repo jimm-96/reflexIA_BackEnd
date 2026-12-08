@@ -38,10 +38,23 @@ TIPOS = {
 }
 # Un dato personal es una palabra o pocas: un fragmento más largo es un error de la IA.
 LARGO_MAXIMO_FRAGMENTO = 80
+# Un nombre, RUT, correo, teléfono o dirección no pasa de unas pocas
+# palabras: un fragmento más largo es una oración completa, no un dato.
+MAXIMO_PALABRAS_FRAGMENTO = 8
+
+# Edades ("10 años") y cursos ("5° básico", "5b", "3 medio"): se permiten
+# como contexto (AI_GUIDELINES del frontend, §8).
+CONTEXTO_PERMITIDO = re.compile(r'\b\d{1,2}\s*años\b|\b\d{1,2}\s*°?\s*(?:básico|medio|[a-z])\b')
+# Palabras que acompañan una edad o un curso sin nombrar a nadie.
+PALABRAS_GENERICAS = {
+    'un', 'una', 'el', 'la', 'los', 'las', 'del', 'de', 'en', 'y', 'que', 'él', 'ella',
+    'niño', 'niña', 'niños', 'niñas', 'estudiante', 'estudiantes', 'alumno', 'alumna',
+    'alumnos', 'alumnas', 'curso', 'tiene', 'tenía', 'año', 'años', 'edad',
+}
 # Cuánto se recuerda la revisión de una respuesta (segundos).
 DURACION_CACHE = 24 * 60 * 60
 # Cambiarla invalida lo guardado en la caché (por ejemplo, si cambian las instrucciones).
-VERSION_REVISION = 1
+VERSION_REVISION = 2
 
 
 class DatosSensibles(APIException):
@@ -115,7 +128,7 @@ def _sin_superponer(hallazgos):
 
 # Qué se marca y qué no. Lo usan esta revisión y "El Impulso".
 QUE_ES_UN_DATO_PERSONAL = """Datos personales que hay que marcar: nombres, apellidos o apodos de personas reales del incidente (estudiantes, apoderados, docentes, directivos, asistentes), aunque estén en minúscula o sean poco comunes; nombres propios de establecimientos o instituciones; RUT, correos, teléfonos y direcciones.
-No son datos personales: autores o teorías citadas (por ejemplo, Schön, Perrenoud o Vygotsky), herramientas (ChatGPT), roles genéricos ("la profesora mentora", "un estudiante"), asignaturas, cursos ("5° básico"), ni ciudades, comunas o regiones.
+No son datos personales: autores o teorías citadas (por ejemplo, Schön, Perrenoud o Vygotsky), herramientas (ChatGPT), roles genéricos ("la profesora mentora", "un estudiante"), descripciones sin nombre ("un niño", "una alumna"), edades ("tiene 10 años"), asignaturas, cursos escritos de cualquier forma ("5° básico", "5b"), ni ciudades, comunas o regiones.
 En "fragmento" copia el dato exactamente como aparece en el texto; en "tipo" usa estudiante, docente, establecimiento u otro."""
 
 INSTRUCCIONES = f"""Revisas las respuestas que estudiantes de pedagogía escriben sobre su práctica, para encontrar datos personales que deben anonimizar antes de continuar.
@@ -163,7 +176,9 @@ def validar_datos_personales(items, textos):
         if not isinstance(fragmento, str) or not fragmento.strip():
             continue
         fragmento = fragmento.strip()
-        if len(fragmento) > LARGO_MAXIMO_FRAGMENTO:
+        if len(fragmento) > LARGO_MAXIMO_FRAGMENTO or len(fragmento.split()) > MAXIMO_PALABRAS_FRAGMENTO:
+            continue
+        if es_contexto_permitido(fragmento):
             continue
         orden = [item.get('paso')] + [paso for paso in textos if paso != item.get('paso')]
         for paso in orden:
@@ -177,6 +192,16 @@ def validar_datos_personales(items, textos):
                     )
                     break
     return encontrados
+
+
+def es_contexto_permitido(fragmento):
+    """
+    True si el fragmento es solo una edad, un curso o una descripción sin
+    nombre ("un niño del 5b", "él tiene 10 años"). Se permiten como contexto
+    (AI_GUIDELINES del frontend, §8), aunque la IA los marque.
+    """
+    resto = CONTEXTO_PERMITIDO.sub(' ', fragmento.lower())
+    return all(palabra in PALABRAS_GENERICAS for palabra in re.findall(r'\w+', resto))
 
 
 def _posiciones(fragmento, texto):
