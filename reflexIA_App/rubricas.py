@@ -26,16 +26,17 @@ NIVEL_MAXIMO = 4
 
 # Escala PROVISORIA, pendiente de que la valide la profesora: sus
 # instrumentos traen solo un indicador por criterio, sin texto para cada
-# nivel. Se toma el indicador como el nivel Destacado, pero cumplirlo no
-# basta: el 4 exige desarrollarlo (en la medición del 08-12-2026, respuestas
-# de una oración que solo lo enunciaban sacaron 4). Lo que separa el 3 del 2
-# es la evidencia del caso, no el largo de la respuesta.
+# nivel. Se toma el indicador como el nivel Competente (lo esperado), y el
+# Destacado como superarlo. Tomarlo como Destacado fue demasiado benevolente:
+# en la medición del 08-12-2026, respuestas de una oración que solo lo
+# enunciaban sacaron 4. Lo que separa el 3 del 2 es la evidencia del caso, no
+# el largo; lo que separa el 4 del 3 es el desarrollo.
 ESCALA_PROVISORIA = {
-    4: 'cumple el indicador completo y lo desarrolla: explica por qué y relaciona varios '
+    4: 'supera el indicador porque lo desarrolla: explica por qué y relaciona varios '
        'elementos concretos del caso.',
     3: 'cumple el indicador con al menos un elemento concreto del caso (un hecho, una '
-       'decisión o un dato del contexto), pero lo enuncia sin explicarlo o le falta una parte.',
-    2: 'lo menciona en forma general o incompleta, sin elementos concretos del caso.',
+       'decisión o un dato del contexto).',
+    2: 'lo cumple en parte o lo menciona en forma general, sin elementos concretos del caso.',
     1: 'no lo aborda.',
 }
 
