@@ -39,6 +39,7 @@ from rest_framework.views import exception_handler
 from .authentication import SesionVencida
 from .bloqueo_login import CuentaBloqueada
 from .correos import AccesoRevocado, CorreoNoEnviado, CuentaYaActivada, EnlaceInvalido
+from .impulsos_ia import DatosSensibles, IANoDisponible
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +53,9 @@ CODIGOS_DE_ERROR = [
     (CuentaYaActivada, 'cuenta_activada'),
     (AccesoRevocado, 'acceso_revocado'),
     (CorreoNoEnviado, 'correo_no_enviado'),
+    # El Impulso (impulsos_ia.py).
+    (DatosSensibles, 'datos_sensibles'),
+    (IANoDisponible, 'ia_no_disponible'),
     (exceptions.ValidationError, 'validacion'),
     (exceptions.ParseError, 'json_invalido'),
     (exceptions.NotAuthenticated, 'no_autenticado'),
