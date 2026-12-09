@@ -453,18 +453,22 @@ class LlamarALaIATests(SimpleTestCase):
     def test_una_clave_rechazada_no_prueba_otros_modelos(self):
         with mock.patch('urllib.request.urlopen', side_effect=[error_http(401)]) as urlopen, \
                 self.assertLogs('reflexIA_App.cliente_ia', 'WARNING'):
-            with self.assertRaisesMessage(IANoDisponible, 'no está bien configurada'):
+            with self.assertRaisesMessage(IANoDisponible, 'avísale a tu profesor guía'):
                 self.llamar()
 
         self.assertEqual(urlopen.call_count, 1)
 
     @override_settings(IA_API_KEY='')
     def test_sin_clave_no_llama(self):
-        with mock.patch('urllib.request.urlopen') as urlopen:
-            with self.assertRaisesMessage(IANoDisponible, 'IA_API_KEY'):
+        with mock.patch('urllib.request.urlopen') as urlopen, \
+                self.assertLogs('reflexIA_App.cliente_ia', 'ERROR') as logs:
+            with self.assertRaises(IANoDisponible) as contexto:
                 self.llamar()
 
         urlopen.assert_not_called()
+        # El nombre de la variable queda en el log, no en lo que ve el estudiante.
+        self.assertIn('IA_API_KEY', logs.output[0])
+        self.assertNotIn('IA_API_KEY', str(contexto.exception.detail))
 
     def test_pide_la_respuesta_con_el_esquema_del_taller(self):
         cuerpo = cuerpo_peticion('modelo-principal', self.mensajes, 'impulso', _esquema(2))

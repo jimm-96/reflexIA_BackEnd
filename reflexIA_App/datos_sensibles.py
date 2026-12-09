@@ -160,14 +160,16 @@ def validar_datos_personales(items, textos):
     Datos personales de la IA que de verdad aparecen en los textos.
 
     `textos` es {paso: texto}. Se descarta lo que la IA "vio" pero no está
-    en el texto, para no bloquear al estudiante por un error de la IA. Si el
-    dato está en otra respuesta que la indicada, se asigna a esa.
+    en el texto, para no bloquear al estudiante por un error de la IA. El
+    dato se busca en todas las respuestas, no solo en la que indicó la IA:
+    así el estudiante ve de una vez dónde anonimizarlo. Quedan en el orden
+    de las respuestas y, dentro de cada una, por posición.
     """
     if items is None:
         return []
     if not isinstance(items, list):
         raise RespuestaInvalida('datos_personales no es una lista.')
-    encontrados = []
+    encontrados = {}
     for item in items:
         if not isinstance(item, dict):
             raise RespuestaInvalida('Un dato personal no es un objeto.')
@@ -180,18 +182,14 @@ def validar_datos_personales(items, textos):
             continue
         if es_contexto_permitido(fragmento):
             continue
-        orden = [item.get('paso')] + [paso for paso in textos if paso != item.get('paso')]
-        for paso in orden:
-            if paso in textos:
-                posiciones = _posiciones(fragmento, textos[paso])
-                if posiciones:
-                    encontrados.extend(
-                        {'paso': paso, 'tipo': tipo, 'fragmento': textos[paso][inicio:fin],
-                         'inicio': inicio, 'fin': fin}
-                        for inicio, fin in posiciones
-                    )
-                    break
-    return encontrados
+        for paso, texto in textos.items():
+            for inicio, fin in _posiciones(fragmento, texto):
+                # Si la IA marca el mismo dato dos veces, se cuenta una.
+                encontrados.setdefault((paso, inicio, fin), {
+                    'paso': paso, 'tipo': tipo, 'fragmento': texto[inicio:fin], 'inicio': inicio, 'fin': fin,
+                })
+    orden = list(textos)
+    return sorted(encontrados.values(), key=lambda h: (orden.index(h['paso']), h['inicio']))
 
 
 def es_contexto_permitido(fragmento):
@@ -309,13 +307,25 @@ def revisar_textos(numero, textos):
 
 
 def mensaje_de_hallazgos(hallazgos, preguntas, accion):
-    """'En "¿Qué ocurrió?" parece haber el nombre de un estudiante ("Mikzulat"). ...'"""
+    """
+    'En "¿Qué ocurrió?" y "¿Quiénes participaron?" parece haber el nombre de
+    un estudiante ("Mikzulat"). ...'
+
+    Un aviso por dato, con todas las preguntas donde aparece: el mismo nombre
+    repetido no gasta los avisos que se muestran.
+    """
+    datos = {}
+    for hallazgo in hallazgos:
+        dato = datos.setdefault(hallazgo['fragmento'].lower(), {**hallazgo, 'pasos': []})
+        if hallazgo['paso'] not in dato['pasos']:
+            dato['pasos'].append(hallazgo['paso'])
     partes = []
-    for hallazgo in hallazgos[:3]:
-        pregunta = preguntas.get(hallazgo['paso'], hallazgo['paso'])
-        partes.append(f'En "{pregunta}" parece haber {TIPOS[hallazgo["tipo"]]} ("{hallazgo["fragmento"]}").')
-    if len(hallazgos) > 3:
-        partes.append(f'Y {len(hallazgos) - 3} más.')
+    for dato in list(datos.values())[:3]:
+        nombres = [f'"{preguntas.get(paso, paso)}"' for paso in dato['pasos']]
+        donde = nombres[0] if len(nombres) == 1 else f'{", ".join(nombres[:-1])} y {nombres[-1]}'
+        partes.append(f'En {donde} parece haber {TIPOS[dato["tipo"]]} ("{dato["fragmento"]}").')
+    if len(datos) > 3:
+        partes.append(f'Y {len(datos) - 3} más.')
     partes.append(
         f'Anonimiza el texto (por ejemplo, "un estudiante" o "un colegio de la región") y {accion}.'
     )

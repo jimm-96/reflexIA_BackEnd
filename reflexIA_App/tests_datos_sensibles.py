@@ -14,7 +14,9 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
 from .cliente_ia import IANoDisponible, RespuestaInvalida
-from .datos_sensibles import QUE_ES_UN_DATO_PERSONAL, hallazgos_locales, validar_datos_personales
+from .datos_sensibles import (
+    QUE_ES_UN_DATO_PERSONAL, hallazgos_locales, mensaje_de_hallazgos, validar_datos_personales,
+)
 from .models import Reflexion
 from .tests_permisos import PermisosTestCase
 from .views import LimiteRevisionesPorEstudiante
@@ -114,6 +116,51 @@ class ValidarDatosPersonalesTests(SimpleTestCase):
         self.assertEqual(validar_datos_personales(None, self.textos), [])
         with self.assertRaises(RespuestaInvalida):
             validar_datos_personales('Mikzulat', self.textos)
+
+    def test_marca_el_dato_en_todas_las_respuestas_donde_aparece(self):
+        textos = {'descripcion': 'M. no quiso leer.', 'actores': 'Un estudiante.', 'relevancia': 'El caso de M.'}
+
+        encontrados = validar_datos_personales(
+            [{'paso': 'descripcion', 'fragmento': 'M.', 'tipo': 'estudiante'}], textos,
+        )
+
+        self.assertEqual([h['paso'] for h in encontrados], ['descripcion', 'relevancia'])
+
+    def test_el_mismo_dato_marcado_dos_veces_cuenta_una(self):
+        items = [
+            {'paso': 'descripcion', 'fragmento': 'Mikzulat', 'tipo': 'estudiante'},
+            {'paso': 'actores', 'fragmento': 'mikzulat', 'tipo': 'estudiante'},
+        ]
+
+        encontrados = validar_datos_personales(items, self.textos)
+
+        self.assertEqual([h['inicio'] for h in encontrados], [5, 36])
+
+
+class MensajeDeHallazgosTests(SimpleTestCase):
+    preguntas = {'descripcion': '¿Qué ocurrió?', 'actores': '¿Quiénes participaron?', 'relevancia': 'Relevancia'}
+
+    def hallazgo(self, paso, fragmento, tipo='estudiante'):
+        return {'paso': paso, 'fragmento': fragmento, 'tipo': tipo}
+
+    def test_un_aviso_por_dato_con_todas_sus_preguntas(self):
+        hallazgos = [
+            self.hallazgo('descripcion', 'M.'), self.hallazgo('descripcion', 'M.'),
+            self.hallazgo('actores', 'm.'), self.hallazgo('relevancia', 'M.'),
+        ]
+
+        mensaje = mensaje_de_hallazgos(hallazgos, self.preguntas, 'vuelve a pedir el impulso')
+
+        self.assertEqual(mensaje.count('parece haber'), 1)
+        self.assertIn('En "¿Qué ocurrió?", "¿Quiénes participaron?" y "Relevancia" parece haber', mensaje)
+
+    def test_muestra_tres_datos_y_cuenta_el_resto(self):
+        hallazgos = [self.hallazgo('descripcion', nombre) for nombre in ('Ana', 'Beto', 'Ciro', 'Dina', 'Ana')]
+
+        mensaje = mensaje_de_hallazgos(hallazgos, self.preguntas, 'vuelve a pedir el impulso')
+
+        self.assertEqual(mensaje.count('parece haber'), 3)
+        self.assertIn('Y 1 más.', mensaje)
 
 
 @override_settings(IA_MODELOS_DETECCION=['modelo-deteccion'])
