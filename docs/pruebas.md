@@ -840,8 +840,8 @@ Comando: `python manage.py test reflexIA_App.tests_rubricas.LlamarALaIATests`
 | `test_si_el_primero_esta_saturado_prueba_el_siguiente` | Unitaria | Un 429 pasa al modelo de respaldo y queda en el log. |
 | `test_si_no_responde_a_tiempo_prueba_el_siguiente` | Unitaria | Igual con un tiempo agotado. |
 | `test_todos_saturados_pide_volver_a_intentar` | Unitaria | Si todos responden 429, pide volver en un minuto. |
-| `test_una_clave_rechazada_no_prueba_otros_modelos` | Unitaria | Un 401 se informa como mala configuración. |
-| `test_sin_clave_no_llama` | Unitaria | Sin `IA_API_KEY` no sale ninguna petición. |
+| `test_una_clave_rechazada_no_prueba_otros_modelos` | Unitaria | Un 401 no prueba otros modelos, y el estudiante recibe un mensaje claro que le dice a quién avisar. |
+| `test_sin_clave_no_llama` | Unitaria | Sin `IA_API_KEY` no sale ninguna petición; el nombre de la variable va al log y no al mensaje del estudiante. |
 | `test_pide_la_respuesta_con_el_esquema_del_taller` | Unitaria | Esquema estricto con los criterios del taller, niveles 1 a 4 y la lista de datos personales; semilla 42 y temperatura 0,2. |
 | `test_formato_simple_para_otros_proveedores` | Unitaria | Con `json_object`, sin `reasoning_effort` ni semilla. |
 

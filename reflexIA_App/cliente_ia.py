@@ -28,6 +28,14 @@ class IANoDisponible(APIException):
     default_detail = 'La IA no está disponible en este momento. No se descontó ningún intento.'
 
 
+# Clave ausente o rechazada: no se arregla reintentando y el estudiante no
+# puede hacer nada, así que se le dice a quién avisar.
+MENSAJE_PROBLEMA_DEL_SERVIDOR = (
+    'El Impulso no está disponible por un problema del servidor. No se descontó ningún '
+    'intento. Si sigue pasando, avísale a tu profesor guía.'
+)
+
+
 class RespuestaInvalida(Exception):
     """La IA respondió, pero no con el formato pedido."""
 
@@ -66,7 +74,9 @@ def llamar_ia(mensajes, nombre, esquema, modelos):
     mensaje del modelo.
     """
     if not settings.IA_API_KEY:
-        raise IANoDisponible('La IA no está configurada en el servidor (IA_API_KEY).')
+        # El detalle técnico va al log; el estudiante recibe un mensaje que entiende.
+        logger.error('Falta IA_API_KEY: la IA no se puede llamar.')
+        raise IANoDisponible(MENSAJE_PROBLEMA_DEL_SERVIDOR)
 
     saturada = False
     for modelo in modelos:
@@ -89,7 +99,8 @@ def llamar_ia(mensajes, nombre, esquema, modelos):
         except urllib.error.HTTPError as error:
             logger.warning('La IA (%s) respondió %s', modelo, error.code)
             if error.code in (401, 403):
-                raise IANoDisponible('La IA no está bien configurada en el servidor.') from error
+                logger.error('La IA rechazó la clave (%s): revisa IA_API_KEY.', error.code)
+                raise IANoDisponible(MENSAJE_PROBLEMA_DEL_SERVIDOR) from error
             saturada = saturada or error.code == 429
             continue
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
