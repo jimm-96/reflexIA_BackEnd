@@ -31,7 +31,7 @@ Cada tabla indica el comando de su clase; para una sola prueba, se agrega `.nomb
 
 \* Con MySQL, `--parallel` crea una copia de la base por proceso (`test_reflexia_1`, `test_reflexia_2`…), y el usuario `reflexia` solo tiene permiso sobre `test_reflexia`.
 
-Al cierre de este documento: **362 pruebas en 14 archivos, todas pasan.**
+Al cierre de este documento: **366 pruebas en 14 archivos, todas pasan.**
 
 **Tipos:**
 - **Unitaria:** prueba un modelo, una señal, una función o la configuración del panel de administración, sin pasar por la API.
@@ -51,11 +51,11 @@ Al cierre de este documento: **362 pruebas en 14 archivos, todas pasan.**
 | [`tests_impulsos.py`](#tests_impulsospy-el-impulso-y-protección-de-intentos) | El Impulso con IA: evaluación con la rúbrica, niveles conservados, datos personales, descuento y protección de los intentos | 38 | B-I2 y GAP-07 |
 | [`tests_rubricas.py`](#tests_rubricaspy-rúbricas-escala-de-notas-y-llamada-a-la-ia) | Escala de notas, rúbricas, preguntas de cada criterio, respuesta de la IA, niveles conservados, datos sensibles y llamada al proveedor | 36 | GAP-07 |
 | [`tests_medicion.py`](#tests_medicionpy-comando-para-medir-el-impulso) | Comando `medir_impulsos` (con la IA simulada) | 7 | GAP-07 |
-| [`tests_datos_sensibles.py`](#tests_datos_sensiblespy-detección-de-datos-sensibles) | Detección de datos sensibles: reglas locales, revisión con IA, caché y `revisar-datos` | 24 | HU-05 y GAP-06 |
+| [`tests_datos_sensibles.py`](#tests_datos_sensiblespy-detección-de-datos-sensibles) | Detección de datos sensibles: reglas locales, revisión con IA, caché y `revisar-datos` | 28 | HU-05 y GAP-06 |
 | [`tests_respuestas.py`](#tests_respuestaspy-respuestas-de-los-formularios) | Respuestas de los formularios de cada taller | 12 | B-10 |
 | [`tests_calificacion.py`](#tests_calificacionpy-nota-del-cuestionario) | Regla de la nota del cuestionario | 9 | B-Q1 |
 | [`tests_rendir.py`](#tests_rendirpy-rendir-el-cuestionario) | Rendir el cuestionario: el servidor corrige y guarda el intento | 23 | B-Q1 |
-| **Total** | 116 unitarias y 246 de integración | **362** | |
+| **Total** | 120 unitarias y 246 de integración | **366** | |
 
 ---
 
@@ -880,7 +880,7 @@ python manage.py test reflexIA_App.tests_medicion
 
 ## `tests_datos_sensibles.py`: Detección de datos sensibles
 
-Las funciones de `datos_sensibles.py` y `POST /api/talleres/<id>/revisar-datos/`. La IA se simula: ninguna prueba sale a internet. **24 pruebas.** Tareas: HU-05 y GAP-06 ([docs/ia-impulso.md](./ia-impulso.md), sección 6).
+Las funciones de `datos_sensibles.py` y `POST /api/talleres/<id>/revisar-datos/`. La IA se simula: ninguna prueba sale a internet. **28 pruebas.** Tareas: HU-05 y GAP-06 ([docs/ia-impulso.md](./ia-impulso.md), sección 6).
 
 ```bash
 python manage.py test reflexIA_App.tests_datos_sensibles
@@ -909,6 +909,17 @@ Lo que se acepta de la IA. Comando: `python manage.py test reflexIA_App.tests_da
 | `test_un_nombre_junto_a_un_curso_se_sigue_marcando` | Unitaria | "mikzulat del 5b" sí se marca. |
 | `test_un_tipo_desconocido_queda_como_otro` | Unitaria | Solo los 4 tipos del frontend. |
 | `test_sin_lista_no_hay_datos_y_otro_formato_es_invalido` | Unitaria | Sin lista no hay datos; otro formato es una respuesta inválida. |
+| `test_marca_el_dato_en_todas_las_respuestas_donde_aparece` | Unitaria | Un nombre que la IA marcó en una respuesta también se marca en las otras donde aparece. |
+| `test_el_mismo_dato_marcado_dos_veces_cuenta_una` | Unitaria | Si la IA repite un dato, cada aparición se cuenta una sola vez. |
+
+### `MensajeDeHallazgosTests`
+
+El aviso que recibe el estudiante al pedir el impulso. Comando: `python manage.py test reflexIA_App.tests_datos_sensibles.MensajeDeHallazgosTests`
+
+| Prueba | Tipo | Qué verifica |
+|---|---|---|
+| `test_un_aviso_por_dato_con_todas_sus_preguntas` | Unitaria | Un nombre repetido da un solo aviso, que nombra todas las preguntas donde aparece. |
+| `test_muestra_tres_datos_y_cuenta_el_resto` | Unitaria | Muestra hasta 3 datos distintos y dice cuántos faltan. |
 
 ### `RevisarDatosTests`
 
